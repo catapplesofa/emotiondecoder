@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blue Hour Labs</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0b0c10;
+      --surface: #111318;
+      --surface2: #181b22;
+      --border: rgba(255,255,255,0.07);
+      --text: #e8e4dc;
+      --muted: #6b6a66;
+      --accent: #c5a97a;
+      --accent2: #7a9cc5;
+      --glow: rgba(197,169,122,0.12);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Subtle grain overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.4;
+    }
+
+    #root { position: relative; z-index: 1; }
+
+    .app {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 80px 32px 120px;
+    }
+
+    /* Header */
+    .header {
+      margin-bottom: 64px;
+      animation: fadeUp 0.8s ease both;
+    }
+
+    .eyebrow {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 6vw, 4rem);
+      font-weight: 300;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    h1 em {
+      font-style: italic;
+      color: var(--accent);
+    }
+
+    .subtitle {
+      margin-top: 16px;
+      font-size: 1.1rem;
+      font-weight: 300;
+      color: var(--muted);
+      font-style: italic;
+      line-height: 1.6;
+    }
+
+    /* Input area */
+    .input-section {
+      animation: fadeUp 0.8s 0.15s ease both;
+    }
+
+    .textarea-wrap {
+      position: relative;
+      margin-bottom: 20px;
+    }
+
+    textarea {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      color: var(--text);
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1.15rem;
+      font-weight: 300;
+      line-height: 1.7;
+      padding: 24px 28px;
+      resize: none;
+      outline: none;
+      transition: border-color 0.3s, box-shadow 0.3s;
+      min-height: 160px;
+    }
+
+    textarea::placeholder { color: var(--muted); font-style: italic; }
+
+    textarea:focus {
+      border-color: rgba(197,169,122,0.4);
+      box-shadow: 0 0 0 3px var(--glow), inset 0 0 40px rgba(197,169,122,0.03);
+    }
+
+    .char-count {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      text-align: right;
+      margin-top: 8px;
+      letter-spacing: 0.1em;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      padding: 14px 32px;
+      cursor: pointer;
+      transition: background 0.25s, color 0.25s, box-shadow 0.25s;
+      border-radius: 1px;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--accent);
+      color: var(--bg);
+      box-shadow: 0 0 30px rgba(197,169,122,0.25);
+    }
+
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .spinner {
+      width: 12px; height: 12px;
+      border: 1.5px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+
+    /* Divider */
+    .divider {
+      margin: 56px 0 48px;
+      border: none;
+      border-top: 1px solid var(--border);
+      position: relative;
+    }
+
+    .divider::after {
+      content: '◆';
+      position: absolute;
+      top: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg);
+      padding: 0 12px;
+      color: var(--accent);
+      font-size: 9px;
+    }
+
+    /* Results */
+    .results-header {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 32px;
+    }
+
+    .pattern-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 2px solid var(--accent);
+      border-radius: 2px;
+      padding: 24px 28px;
+      margin-bottom: 16px;
+      animation: fadeUp 0.5s ease both;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .pattern-card:hover {
+      background: var(--surface2);
+      border-left-color: var(--accent2);
+    }
+
+    .pattern-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 10px;
+    }
+
+    .pattern-name {
+      font-size: 1.25rem;
+      font-weight: 400;
+      letter-spacing: 0.01em;
+    }
+
+    .pattern-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .band-badge {
+      font-family: 'DM Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 1px;
+    }
+
+    .band-very-strong { background: rgba(197,169,122,0.15); color: var(--accent); border: 1px solid rgba(197,169,122,0.3); }
+    .band-strong      { background: rgba(122,156,197,0.12); color: var(--accent2); border: 1px solid rgba(122,156,197,0.25); }
+    .band-moderate    { background: rgba(255,255,255,0.05); color: var(--muted); border: 1px solid var(--border); }
+    .band-weak        { background: transparent; color: var(--muted); border: 1px solid var(--border); opacity: 0.6; }
+
+    .score-num {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .score-bar-wrap {
+      height: 2px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 2px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+
+    .score-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .pattern-desc {
+      font-size: 1rem;
+      font-weight: 300;
+      font-style: italic;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    /* Error */
+    .error-msg {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: #c57a7a;
+      border: 1px solid rgba(197,122,122,0.25);
+      background: rgba(197,122,122,0.07);
+      padding: 14px 20px;
+      border-radius: 2px;
+      margin-top: 16px;
+      animation: fadeUp 0.3s ease;
+    }
+
+    /* Empty state */
+    .empty {
+      text-align: center;
+      padding: 48px 0;
+      color: var(--muted);
+      font-style: italic;
+      font-size: 1rem;
+    }
+
+    /* Animations */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+
+<script type="text/babel">
+  const { useState, useRef } = React;
+
+  // ← Change this to your deployed backend URL
+  const API_BASE = "http://localhost:8000";
+
+  const BAND_CLASS = {
+    "Very strong": "band-very-strong",
+    "Strong": "band-strong",
+    "Moderate": "band-moderate",
+    "Weak": "band-weak",
+  };
+
+  function PatternCard({ pattern, index }) {
+    return (
+      <div className="pattern-card" style={{ animationDelay: `${index * 0.08}s` }}>
+        <div className="pattern-top">
+          <span className="pattern-name">{pattern.name}</span>
+          <div className="pattern-meta">
+            <span className="score-num">{(pattern.score * 100).toFixed(1)}%</span>
+            <span className={`band-badge ${BAND_CLASS[pattern.band] || "band-weak"}`}>
+              {pattern.band}
+            </span>
+          </div>
+        </div>
+        <div className="score-bar-wrap">
+          <div className="score-bar-fill" style={{ width: `${pattern.score * 100}%` }} />
+        </div>
+        <p className="pattern-desc">{pattern.description}</p>
+      </div>
+    );
+  }
+
+  function App() {
+    const [text, setText] = useState("");
+    const [results, setResults] = useState(null);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState(null);
+    const resultsRef = useRef(null);
+
+    const MAX = 2000;
+
+    async function handleAnalyze() {
+      if (!text.trim() || loading) return;
+      setLoading(true);
+      setError(null);
+      setResults(null);
+
+      try {
+        const res = await fetch(`${API_BASE}/analyze`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.detail || "Analysis failed.");
+        }
+
+        const data = await res.json();
+        setResults(data.patterns);
+        setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
+      } catch (e) {
+        setError(e.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function handleKeyDown(e) {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") handleAnalyze();
+    }
+
+    return (
+      <div className="app">
+        <header className="header">
+          <p className="eyebrow">Blue Hour Labs</p>
+          <h1>What is your<br/><em>behavior telling you?</em></h1>
+          <p className="subtitle">
+            Describe a recent situation, thought, or pattern — and surface what may be underneath.
+          </p>
+        </header>
+
+        <section className="input-section">
+          <div className="textarea-wrap">
+            <textarea
+              value={text}
+              onChange={e => setText(e.target.value.slice(0, MAX))}
+              onKeyDown={handleKeyDown}
+              placeholder="e.g. I've been avoiding a difficult conversation with my manager and keep telling myself I'll bring it up next week…"
+              rows={6}
+            />
+          </div>
+          <div className="char-count">{text.length} / {MAX}</div>
+
+          <button onClick={handleAnalyze} disabled={loading || !text.trim()}>
+            {loading && <span className="spinner" />}
+            {loading ? "Analyzing…" : "Analyze — ⌘↵"}
+          </button>
+
+          {error && <div className="error-msg">⚠ {error}</div>}
+        </section>
+
+        {(results !== null) && (
+          <>
+            <hr className="divider" />
+            <div ref={resultsRef}>
+              <p className="results-header">
+                {results.length} pattern{results.length !== 1 ? "s" : ""} detected
+              </p>
+              {results.length === 0
+                ? <p className="empty">No strong patterns detected. Try describing in more detail.</p>
+                : results.map((p, i) => <PatternCard key={i} pattern={p} index={i} />)
+              }
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
