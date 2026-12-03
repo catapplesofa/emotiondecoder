@@ -1,0 +1,6 @@
+# Test dependencies. The tests replace the model with a stub, so they don't
+# need torch or transformers; these API versions must match requirements.txt.
+fastapi==0.135.1
+pydantic==2.12.5
+httpx==0.28.1
+pytest==9.2.0

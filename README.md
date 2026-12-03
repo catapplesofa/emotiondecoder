@@ -19,7 +19,7 @@ Patterns that score at least 70% of the top score are returned, each with a stre
 ## Project structure
 
 ```
-backend/      FastAPI service (main.py) and classifier (model.py)
+backend/      FastAPI service (main.py), settings (config.py), classifier (model.py), tests/
 frontend/     Single-page React UI (index.html)
 notebooks/    Original Colab prototype
 eval/         Evaluation datasets and experiments (planned)
@@ -38,7 +38,13 @@ pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
 
-The first run downloads the model (about 1.6 GB). The API is then available at `http://localhost:8000`:
+The server starts right away and loads the model in the background. The first run downloads it (about 1.6 GB). Check progress with:
+
+```bash
+curl http://localhost:8000/health
+```
+
+It returns `200 {"status": "ok"}` once the model is ready, and `503` with `"loading"` or `"error"` before that. Then try an analysis:
 
 ```bash
 curl -X POST http://localhost:8000/analyze \
@@ -48,12 +54,56 @@ curl -X POST http://localhost:8000/analyze \
 
 **Frontend**: open `frontend/index.html` in a browser while the backend is running. It sends requests to `http://localhost:8000` by default (`API_BASE` in `index.html`).
 
+## API
+
+| Endpoint | Description |
+|---|---|
+| `GET /health` | `200` when the model is ready; `503` while it loads or if it failed |
+| `POST /analyze` | Body `{"text": "..."}`. Returns `{"patterns": [{"name", "description", "score", "band"}]}` |
+
+Every error response has the form `{"detail": "<readable message>"}`:
+
+| Status | When |
+|---|---|
+| `422` | Empty, missing or too-long text, or invalid JSON |
+| `503` | Model still loading or failed to load, or the server is busy |
+| `504` | Analysis took longer than the timeout |
+| `500` | Unexpected error; details are logged on the server, not returned |
+
+Each response carries an `X-Request-ID` header that matches the server log line. The text people submit is never logged.
+
+## Configuration
+
+Set these environment variables to change the defaults:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `ALLOWED_ORIGINS` | localhost dev ports and `null` | Comma-separated origins allowed to call the API (CORS). `null` allows `index.html` opened from disk. Set this to the frontend's URL in production. |
+| `MODEL_NAME` | `facebook/bart-large-mnli` | Hugging Face zero-shot model to load |
+| `MAX_TEXT_LENGTH` | `2000` | Maximum characters per request |
+| `INFERENCE_TIMEOUT_SECONDS` | `30` | Time limit per analysis, including waiting for a free slot |
+| `MAX_CONCURRENT_INFERENCES` | `2` | Analyses that can run at once |
+| `LOG_LEVEL` | `INFO` | Python log level |
+
+## Tests
+
+The tests replace the model with a stub, so they run in seconds without installing PyTorch:
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+They also run on every push and pull request through GitHub Actions.
+
 ## Roadmap
 
 **Level 2: Functional MVP**
-- [ ] Backend hardening: health check, timeouts, clearer errors, logging, restricted CORS
+- [x] Backend hardening: health check, timeouts, clearer errors, logging, restricted CORS
 - [ ] Configurable API URL, plus loading, error and empty states in the frontend
-- [ ] Tests (API and model) with CI on GitHub Actions
+- [x] Backend tests (API, model logic, settings) with CI on GitHub Actions
+- [ ] Frontend tests and a smoke test against the real model
 - [ ] Docker setup and a public deployment (the model needs more memory than Render's free tier)
 
 **Level 3: Technical deep dive**
