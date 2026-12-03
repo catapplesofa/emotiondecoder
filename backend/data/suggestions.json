@@ -1,0 +1,197 @@
+{
+  "_meta": {
+    "status": "DRAFT: needs editing in the author's voice and review by a qualified person before use",
+    "how_to_edit": "One entry per label, keyed by the label name without its emoji (must match model.py). 'question' is a reflective prompt; 'practice' is a small step of about two minutes; 'based_on' names the technique's origin; 'learn_more' is further reading, not necessarily the technique's original source.",
+    "links_checked": "2026-12-03"
+  },
+  "crisis": {
+    "message": "It sounds like you may be going through something really painful. You don't have to handle it alone. Please reach out to someone who can help right now.",
+    "resources": [
+      { "name": "988 Suicide & Crisis Lifeline (US)", "contact": "Call or text 988", "url": "https://988lifeline.org/" },
+      { "name": "Samaritans (UK & Ireland)", "contact": "Call 116 123", "url": "https://www.samaritans.org/" },
+      { "name": "Find a helpline in another country", "contact": "", "url": "https://findahelpline.com/" }
+    ]
+  },
+  "labels": {
+    "Fear response": {
+      "question": "What feels threatening right now, and how likely is it to actually happen?",
+      "practice": {
+        "title": "5-4-3-2-1 grounding",
+        "text": "Notice 5 things you can see, 4 you can hear, 3 you can touch, 2 you can smell, and 1 you can taste. Let your attention settle back into the present moment."
+      },
+      "based_on": "Grounding techniques used in anxiety care",
+      "learn_more": { "title": "NHS Every Mind Matters: Anxiety", "url": "https://www.nhs.uk/every-mind-matters/mental-health-issues/anxiety/" }
+    },
+    "Shame reaction": {
+      "question": "If a close friend were in your situation, what would you say to them?",
+      "practice": {
+        "title": "Self-compassion break",
+        "text": "Place a hand on your chest and say to yourself: \"This is a moment of difficulty. Struggling is part of being human. May I be kind to myself right now.\""
+      },
+      "based_on": "Self-compassion research (Kristin Neff)",
+      "learn_more": { "title": "Self-Compassion Break exercise", "url": "https://self-compassion.org/exercise-2-self-compassion-break/" }
+    },
+    "Anger defense": {
+      "question": "What might your anger be protecting? Is there a hurt or an unmet need underneath it?",
+      "practice": {
+        "title": "STOP",
+        "text": "Stop before reacting. Take one slow breath. Observe what you feel in your body and what you are thinking. Then proceed with the response you'd still be glad of tomorrow."
+      },
+      "based_on": "STOP skill from Dialectical Behavior Therapy (Linehan, DBT Skills Training Manual, 2014)",
+      "learn_more": { "title": "NHS Every Mind Matters: Self-help CBT techniques", "url": "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/" }
+    },
+    "Sadness or loss response": {
+      "question": "What have you lost or been disappointed by, and is there room to let yourself feel it?",
+      "practice": {
+        "title": "One small, kind activity",
+        "text": "Choose one small activity that usually brings you a little comfort or meaning, such as a short walk, a song, or making tea, and do it today, even if you don't feel like it first."
+      },
+      "based_on": "Behavioral activation, from cognitive behavioral therapy (CBT)",
+      "learn_more": { "title": "CCI: Depression self-help resources", "url": "https://www.cci.health.wa.gov.au/Resources/Looking-After-Yourself/Depression" }
+    },
+    "Overwhelm": {
+      "question": "Of everything on your mind, what actually needs your attention today?",
+      "practice": {
+        "title": "Brain dump, then one next step",
+        "text": "Write down everything you're carrying for two minutes, without sorting it. Then circle just one item and write the smallest possible next step for it."
+      },
+      "based_on": "Structured problem-solving and task breakdown, from CBT",
+      "learn_more": { "title": "NHS Every Mind Matters: Self-help CBT techniques", "url": "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/" }
+    },
+    "Loneliness or attachment distress": {
+      "question": "What kind of connection are you missing most right now?",
+      "practice": {
+        "title": "One small reach-out",
+        "text": "Send one low-pressure message to someone, like \"thinking of you\" or a photo that reminded you of them. It doesn't need to lead to a long conversation."
+      },
+      "based_on": "Social connection practices for loneliness",
+      "learn_more": { "title": "NHS Every Mind Matters: Loneliness", "url": "https://www.nhs.uk/every-mind-matters/lifes-challenges/loneliness/" }
+    },
+    "Jealousy or comparison distress": {
+      "question": "What does this comparison tell you about something you care about?",
+      "practice": {
+        "title": "Turn envy into a value",
+        "text": "Finish the sentence: \"I feel envious because I value...\" Then name one small step toward that value that is about your own path, not theirs."
+      },
+      "based_on": "Values work from Acceptance and Commitment Therapy (Russ Harris, The Happiness Trap, 2008)",
+      "learn_more": { "title": "Greater Good in Action: research-based practices", "url": "https://ggia.berkeley.edu/" }
+    },
+    "Uncertainty anxiety": {
+      "question": "What part of this situation is genuinely uncertain, and what part do you already know?",
+      "practice": {
+        "title": "Worry time",
+        "text": "Write the worry down and set it aside until a fixed 15-minute \"worry time\" later today. When it comes back before then, remind yourself it has a time slot."
+      },
+      "based_on": "Worry postponement, from CBT for generalized anxiety",
+      "learn_more": { "title": "CCI: Worry and rumination self-help resources", "url": "https://www.cci.health.wa.gov.au/Resources/Looking-After-Yourself/Worry-and-Rumination" }
+    },
+    "Avoidance coping": {
+      "question": "What feeling are you stepping away from when you avoid this?",
+      "practice": {
+        "title": "The 5-minute start",
+        "text": "Commit to just five minutes on the thing you've been avoiding, with permission to stop afterward. Starting is usually the hardest part."
+      },
+      "based_on": "Behavioral approaches to procrastination, from CBT",
+      "learn_more": { "title": "CCI: Procrastination self-help resources", "url": "https://www.cci.health.wa.gov.au/Resources/Looking-After-Yourself/Procrastination" }
+    },
+    "People-pleasing": {
+      "question": "What would you choose here if no one else's approval were at stake?",
+      "practice": {
+        "title": "One small, kind no",
+        "text": "Pick one low-stakes request this week and decline it kindly and briefly, for example: \"Thanks for thinking of me, but I can't this time.\" Notice what happens afterward."
+      },
+      "based_on": "Assertiveness skills (also taught as DEAR MAN in DBT)",
+      "learn_more": { "title": "CCI: Improving assertiveness", "url": "https://www.cci.health.wa.gov.au/Resources/Looking-After-Yourself/Assertiveness" }
+    },
+    "Control-seeking": {
+      "question": "Which parts of this can you actually influence, and which can't you?",
+      "practice": {
+        "title": "Circle of control",
+        "text": "Draw a circle. Inside, write what you can control; outside, what you can't. Choose one thing inside the circle to act on, and practice letting the outside list be."
+      },
+      "based_on": "Distinguishing controllable from uncontrollable worries, from CBT for anxiety",
+      "learn_more": { "title": "CCI: Worry and rumination self-help resources", "url": "https://www.cci.health.wa.gov.au/Resources/Looking-After-Yourself/Worry-and-Rumination" }
+    },
+    "Emotional suppression": {
+      "question": "If this feeling could speak, what would it say?",
+      "practice": {
+        "title": "Name it, then write it",
+        "text": "Name the feeling in one or two words (\"I feel hurt\"). If you can, write freely about it for five minutes without editing or rereading."
+      },
+      "based_on": "Affect labeling (Lieberman et al., 2007) and expressive writing (Pennebaker, 1997)",
+      "learn_more": { "title": "NHS Every Mind Matters: Self-help CBT techniques", "url": "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/" }
+    },
+    "Withdrawal": {
+      "question": "What are you hoping to protect yourself from by pulling back?",
+      "practice": {
+        "title": "Opposite action, small version",
+        "text": "Withdrawal urges you to hide. Try one small opposite step: reply to one message, sit in a shared space, or say hello to someone."
+      },
+      "based_on": "Opposite action, from Dialectical Behavior Therapy (Linehan, 2014)",
+      "learn_more": { "title": "NHS Every Mind Matters: Loneliness", "url": "https://www.nhs.uk/every-mind-matters/lifes-challenges/loneliness/" }
+    },
+    "Rumination": {
+      "question": "Is thinking about this right now helping you solve something, or going in circles?",
+      "practice": {
+        "title": "Distanced self-talk",
+        "text": "Think about the situation using your own name instead of \"I\", e.g. \"Why is Alex feeling this way? What would help Alex?\" This small shift can make it easier to step back."
+      },
+      "based_on": "Distanced self-talk research (Kross et al., 2014)",
+      "learn_more": { "title": "CCI: Worry and rumination self-help resources", "url": "https://www.cci.health.wa.gov.au/Resources/Looking-After-Yourself/Worry-and-Rumination" }
+    },
+    "Perfectionism": {
+      "question": "What would \"good enough\" look like for this, and what would actually happen if you stopped there?",
+      "practice": {
+        "title": "An 80% target",
+        "text": "Pick one task and deliberately aim for 80% instead of 100%. Afterward, notice whether the consequences were as bad as you expected."
+      },
+      "based_on": "CBT approaches to perfectionism",
+      "learn_more": { "title": "CCI: Perfectionism self-help resources", "url": "https://www.cci.health.wa.gov.au/Resources/Looking-After-Yourself/Perfectionism" }
+    },
+    "Self-sabotage": {
+      "question": "What might part of you be afraid of if you actually succeeded at this?",
+      "practice": {
+        "title": "An if-then plan",
+        "text": "Write one plan in the form \"If [situation where I usually get in my own way], then I will [one specific helpful action].\""
+      },
+      "based_on": "Implementation intentions (Gollwitzer, 1999)",
+      "learn_more": { "title": "CCI: Procrastination self-help resources", "url": "https://www.cci.health.wa.gov.au/Resources/Looking-After-Yourself/Procrastination" }
+    },
+    "Cognitive distortion": {
+      "question": "Is this thought a fact, or an interpretation?",
+      "practice": {
+        "title": "A quick thought record",
+        "text": "Write the thought down. List the evidence for it and the evidence against it. Then write a more balanced version of the thought."
+      },
+      "based_on": "Thought records from cognitive therapy (Beck; Burns, Feeling Good, 1980)",
+      "learn_more": { "title": "NHS Every Mind Matters: Self-help CBT techniques", "url": "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/" }
+    },
+    "Catastrophizing": {
+      "question": "What is the most likely outcome, not just the worst one?",
+      "practice": {
+        "title": "Worst, best, most likely",
+        "text": "Write down the worst-case outcome, the best-case outcome, and the most likely outcome. For the most likely one, note how you would cope."
+      },
+      "based_on": "Decatastrophizing, from CBT",
+      "learn_more": { "title": "NHS Every Mind Matters: Self-help CBT techniques", "url": "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/" }
+    },
+    "Black-and-white thinking": {
+      "question": "Where is the gray area in this situation?",
+      "practice": {
+        "title": "Find the middle ground",
+        "text": "Catch words like \"always\", \"never\" or \"completely\", and rewrite the thought using \"sometimes\" or \"partly\". Notice how it changes the feeling."
+      },
+      "based_on": "Challenging all-or-nothing thinking, from CBT (and dialectical thinking in DBT)",
+      "learn_more": { "title": "NHS Every Mind Matters: Self-help CBT techniques", "url": "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/" }
+    },
+    "Mind reading": {
+      "question": "What do you actually know about what they're thinking, and what are you assuming?",
+      "practice": {
+        "title": "Three other explanations",
+        "text": "List three other reasons someone might have acted the way they did. If it matters enough, consider simply asking them."
+      },
+      "based_on": "Checking the evidence for assumptions, from CBT",
+      "learn_more": { "title": "NHS Every Mind Matters: Self-help CBT techniques", "url": "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/" }
+    }
+  }
+}
