@@ -1,10 +1,17 @@
-from transformers import pipeline
+from typing import Any, Callable
 
-# Load once at startup
-classifier = pipeline(
-    "zero-shot-classification",
-    model="facebook/bart-large-mnli"
-)
+# A zero-shot classifier: called as classifier(text, labels, multi_label=True)
+# and returning {"labels": [...], "scores": [...]}, like a transformers pipeline.
+Classifier = Callable[..., dict[str, Any]]
+
+
+def load_classifier(model_name: str) -> Classifier:
+    """Load the zero-shot classification pipeline (slow: downloads weights on first run)."""
+    # Imported here so the API and its tests can start without loading torch.
+    from transformers import pipeline
+
+    return pipeline("zero-shot-classification", model=model_name)
+
 
 LABELS = [
     # === Core Emotional Drivers ===
@@ -46,7 +53,7 @@ def probability_band(score: float) -> str:
         return "Weak"
 
 
-def analyze_behavior(text: str) -> list[dict]:
+def analyze_behavior(text: str, classifier: Classifier) -> list[dict]:
     result = classifier(text, LABELS, multi_label=True)
     max_score = max(result["scores"])
 
