@@ -1,6 +1,7 @@
 """Runtime settings, read from environment variables."""
 
 import os
+import tempfile
 from dataclasses import dataclass, field
 
 # Origins allowed by default during local development. "null" is the origin
@@ -43,6 +44,9 @@ class Settings:
     inference_timeout_seconds: int = 30
     max_concurrent_inferences: int = 2
     log_level: str = "INFO"
+    # Where "Did this help?" votes are appended. On a free Hugging Face Space
+    # the disk is wiped on restart, so treat this as short-term storage.
+    feedback_path: str = os.path.join(tempfile.gettempdir(), "emotiondecoder-feedback.jsonl")
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -53,4 +57,5 @@ class Settings:
             inference_timeout_seconds=_int_env("INFERENCE_TIMEOUT_SECONDS", cls.inference_timeout_seconds),
             max_concurrent_inferences=_int_env("MAX_CONCURRENT_INFERENCES", cls.max_concurrent_inferences),
             log_level=os.getenv("LOG_LEVEL", cls.log_level).upper(),
+            feedback_path=os.getenv("FEEDBACK_PATH") or cls.feedback_path,
         )
