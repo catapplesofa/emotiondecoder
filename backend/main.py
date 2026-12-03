@@ -205,6 +205,12 @@ def create_app(
         except TimeoutError:
             timed_out = True
             raise HTTPException(status_code=504, detail="Analysis took too long. Please try a shorter description.")
+        except Exception:
+            # Handled here rather than by the app-wide Exception handler: that one
+            # runs outside the CORS middleware, so its 500 reaches the browser
+            # without CORS headers and the page can't read it.
+            logger.exception("Analysis failed [%s]", getattr(http_request.state, "request_id", "-"))
+            raise HTTPException(status_code=500, detail="Something went wrong while analyzing. Please try again.")
         return {"patterns": results}
 
     return app

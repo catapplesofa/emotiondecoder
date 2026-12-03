@@ -20,7 +20,7 @@ Patterns that score at least 70% of the top score are returned, each with a stre
 
 ```
 backend/      FastAPI service (main.py), settings (config.py), classifier (model.py), tests/
-frontend/     Single-page React UI (index.html)
+frontend/     Single-page React UI (index.html) and backend address (config.js)
 notebooks/    Original Colab prototype
 eval/         Evaluation datasets and experiments (planned)
 render.yaml   Render deployment config
@@ -52,7 +52,12 @@ curl -X POST http://localhost:8000/analyze \
   -d '{"text": "I have been scrolling my phone for two hours"}'
 ```
 
-**Frontend**: open `frontend/index.html` in a browser while the backend is running. It sends requests to `http://localhost:8000` by default (`API_BASE` in `index.html`).
+**Frontend**: open `frontend/index.html` in a browser while the backend is running, or serve the folder (`python -m http.server 5500` inside `frontend/`). On load, the page checks `/health`:
+
+- While the model warms up, it shows a loading notice and keeps checking every few seconds.
+- If the server can't be reached or the model failed to load, it says so and offers a Retry button.
+
+The backend address comes from `frontend/config.js` (default `http://localhost:8000`); change `apiBase` there when deploying. For local testing you can override it with `?api=<url>`, e.g. `index.html?api=http://localhost:9000`. The override only works when the page itself is opened locally, so a shared link can't redirect someone's text to another server.
 
 ## API
 
@@ -101,7 +106,7 @@ They also run on every push and pull request through GitHub Actions.
 
 **Level 2: Functional MVP**
 - [x] Backend hardening: health check, timeouts, clearer errors, logging, restricted CORS
-- [ ] Configurable API URL, plus loading, error and empty states in the frontend
+- [x] Configurable API URL, plus loading, error and empty states in the frontend
 - [x] Backend tests (API, model logic, settings) with CI on GitHub Actions
 - [ ] Frontend tests and a smoke test against the real model
 - [ ] Docker setup and a public deployment (the model needs more memory than Render's free tier)
