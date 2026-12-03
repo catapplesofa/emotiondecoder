@@ -23,7 +23,7 @@ backend/      FastAPI service (main.py), settings (config.py), classifier (model
 frontend/     Single-page React UI (index.html) and backend address (config.js)
 notebooks/    Original Colab prototype
 eval/         Evaluation datasets and experiments (planned)
-render.yaml   Render deployment config
+deploy/       Hugging Face Space page (README with Space settings)
 ```
 
 ## Running locally
@@ -102,6 +102,36 @@ python -m pytest
 
 They also run on every push and pull request through GitHub Actions.
 
+## Deployment
+
+- **Backend:** a [Hugging Face Space](https://huggingface.co/docs/hub/spaces-sdks-docker) built from `backend/Dockerfile`. The free CPU tier has enough memory for BART-large.
+- **Frontend:** GitHub Pages, at `https://catapplesofa.github.io/emotiondecoder/`.
+
+Both deploy through GitHub Actions on every push to `main` that touches their folder. Each workflow skips itself until it's configured. The backend workflow runs the tests before deploying.
+
+### One-time setup
+
+1. **Create the Space.** Sign in at huggingface.co and choose **New Space**.
+   - Name it, e.g. `emotion-decoder`
+   - SDK: **Docker**, template **Blank**
+   - Hardware: **CPU basic** (free), visibility **Public**
+2. **Allow the frontend to call it.** In the Space's **Settings → Variables and secrets**, add a variable named `ALLOWED_ORIGINS` with the value `https://catapplesofa.github.io`.
+3. **Create a token.** In Hugging Face, go to **Settings → Access Tokens** and create a token with write access to that Space.
+4. **Add the settings in GitHub.** In this repo, go to **Settings → Secrets and variables → Actions**:
+   - Secret `HF_TOKEN`: the token from step 3
+   - Variable `HF_SPACE`: `<your-hf-username>/emotion-decoder`
+   - Variable `API_BASE`: the Space's direct URL, e.g. `https://<your-hf-username>-emotion-decoder.hf.space`. To get the exact URL, open the Space's **⋯ → Embed this Space** menu and copy **Direct URL**.
+5. **Turn on Pages.** In this repo's **Settings → Pages**, set **Source** to **GitHub Actions**.
+6. **Deploy.**
+   - In the **Actions** tab, run **Deploy backend to Hugging Face**. The first build takes about 10 minutes, because it installs PyTorch and downloads the model.
+   - When `<API_BASE>/health` returns `{"status": "ok"}`, run **Deploy frontend to GitHub Pages**.
+
+### Things to know
+
+- A free Space goes to sleep after about 48 hours without visitors. The next visit wakes it, which takes a minute or two.
+- While the Space is building or waking up, the page may say it can't reach the server. Click **Retry** after a moment.
+- To run the backend image locally: `docker build -t emotiondecoder backend && docker run -p 7860:7860 emotiondecoder`. It needs about 4 GB of disk space.
+
 ## Roadmap
 
 **Level 2: Functional MVP**
@@ -109,7 +139,8 @@ They also run on every push and pull request through GitHub Actions.
 - [x] Configurable API URL, plus loading, error and empty states in the frontend
 - [x] Backend tests (API, model logic, settings) with CI on GitHub Actions
 - [ ] Frontend tests and a smoke test against the real model
-- [ ] Docker setup and a public deployment (the model needs more memory than Render's free tier)
+- [x] Docker setup and deploy workflows (Hugging Face Spaces backend, GitHub Pages frontend)
+- [ ] Complete the one-time deployment setup and verify the live app
 
 **Level 3: Technical deep dive**
 - [ ] Redesign the label set into three separate groups
