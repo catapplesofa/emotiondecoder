@@ -141,6 +141,16 @@ def test_classifier_error_returns_generic_500_without_leaking_details(client_for
     assert "deadbeef" not in res.text
 
 
+def test_error_responses_keep_cors_headers_so_the_browser_can_read_them(client_for):
+    client = client_for(make_classifier(error=RuntimeError("boom")))
+    origin = {"Origin": "http://localhost:5500"}
+    for res in (
+        client.post("/analyze", json={"text": "I cancelled plans again"}, headers=origin),  # 500
+        client.post("/analyze", json={"text": " "}, headers=origin),  # 422
+    ):
+        assert res.headers.get("access-control-allow-origin") == "http://localhost:5500", res.status_code
+
+
 def test_slow_analysis_times_out_with_504(client_for, release):
     client = client_for(
         make_classifier(delay=release),

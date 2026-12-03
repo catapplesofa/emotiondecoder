@@ -284,6 +284,50 @@
       animation: fadeUp 0.3s ease;
     }
 
+    .request-id {
+      display: block;
+      margin-top: 6px;
+      opacity: 0.7;
+      font-size: 10px;
+    }
+
+    /* Server status */
+    .server-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 16px;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      animation: fadeUp 0.3s ease;
+    }
+
+    .server-status > span { display: inline-flex; align-items: center; gap: 10px; }
+    .status-error, .status-offline { color: #c57a7a; }
+
+    .link-button {
+      border: none;
+      padding: 0;
+      font-size: 11px;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .link-button:hover:not(:disabled) { background: none; color: var(--text); box-shadow: none; }
+
+    .char-count.at-limit { color: var(--accent); }
+
+    .disclaimer {
+      margin-top: 80px;
+      text-align: center;
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+    }
+
     /* Empty state */
     .empty {
       text-align: center;
@@ -305,15 +349,28 @@
 <body>
 <div id="root"></div>
 
+<script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
 
 <script type="text/babel">
-  const { useState, useRef } = React;
+  const { useState, useRef, useEffect, useCallback } = React;
 
-  // ← Change this to your deployed backend URL
-  const API_BASE = "http://localhost:8000";
+  // Backend address: ?api=<url> in the page address wins, then config.js,
+  // then the local default. The ?api= override only works when the page itself
+  // is opened locally, so a shared link can't send someone's text elsewhere.
+  function resolveApiBase() {
+    const isLocalPage = ["localhost", "127.0.0.1", ""].includes(window.location.hostname);
+    const fromQuery = isLocalPage ? new URLSearchParams(window.location.search).get("api") : null;
+    const fromConfig = window.APP_CONFIG && window.APP_CONFIG.apiBase;
+    return (fromQuery || fromConfig || "http://localhost:8000").replace(/\/+$/, "");
+  }
+
+  const API_BASE = resolveApiBase();
+  const MAX = 2000;
+  const REQUEST_TIMEOUT_MS = 45000;   // a bit longer than the server's own 30s limit
+  const HEALTH_POLL_MS = 3000;
 
   const BAND_CLASS = {
     "Very strong": "band-very-strong",
@@ -321,6 +378,75 @@
     "Moderate": "band-moderate",
     "Weak": "band-weak",
   };
+
+  // Shown when the server's error body has no readable "detail".
+  const STATUS_MESSAGES = {
+    422: "That description couldn't be analyzed. Please check it and try again.",
+    500: "Something went wrong while analyzing. Please try again.",
+    503: "The analysis server isn't ready yet. Please try again in a minute.",
+    504: "Analysis took too long. Please try a shorter description.",
+  };
+
+  class ApiError extends Error {
+    constructor(message, { status = null, requestId = null, offline = false } = {}) {
+      super(message);
+      this.status = status;
+      this.requestId = requestId;
+      this.offline = offline;
+    }
+  }
+
+  async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } catch (e) {
+      if (e.name === "AbortError") {
+        throw new ApiError("The server took too long to respond. Please try again.");
+      }
+      // fetch only throws a TypeError when the server can't be reached at all
+      // (down, wrong address, or blocked by CORS).
+      throw new ApiError(`Can't reach the analysis server at ${API_BASE}.`, { offline: true });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function readJson(res) {
+    try { return await res.json(); } catch { return null; }
+  }
+
+  async function analyzeText(text) {
+    const res = await fetchWithTimeout(`${API_BASE}/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const body = await readJson(res);
+    const requestId = res.headers.get("X-Request-ID");
+    if (!res.ok) {
+      const detail = body && typeof body.detail === "string" ? body.detail : null;
+      throw new ApiError(detail || STATUS_MESSAGES[res.status] || `Analysis failed (error ${res.status}).`,
+                         { status: res.status, requestId });
+    }
+    if (!body || !Array.isArray(body.patterns)) {
+      throw new ApiError("The server sent an unexpected response. Please try again.", { requestId });
+    }
+    return body.patterns;
+  }
+
+  // "checking" | "ready" | "loading" | "error" | "offline"
+  async function checkHealth() {
+    try {
+      const res = await fetchWithTimeout(`${API_BASE}/health`, {}, 10000);
+      const body = await readJson(res);
+      if (res.ok) return "ready";
+      return body && body.status === "loading" ? "loading" : "error";
+    } catch {
+      return "offline";
+    }
+  }
 
   function PatternCard({ pattern, index }) {
     return (
@@ -342,38 +468,71 @@
     );
   }
 
+  function ServerStatus({ status, onRetry }) {
+    if (status === "ready") return null;
+    const content = {
+      checking: <><span className="spinner" /> Connecting to the analysis server…</>,
+      loading: <><span className="spinner" /> The model is warming up. This can take a minute the first time.</>,
+      error: <>The model failed to load on the server. Please try again later.</>,
+      offline: <>Can't reach the analysis server at {API_BASE}.</>,
+    }[status];
+    return (
+      <div className={`server-status status-${status}`} role="status" aria-live="polite">
+        <span>{content}</span>
+        {(status === "offline" || status === "error") && (
+          <button className="link-button" onClick={onRetry}>Retry</button>
+        )}
+      </div>
+    );
+  }
+
   function App() {
     const [text, setText] = useState("");
     const [results, setResults] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
+    const [serverStatus, setServerStatus] = useState("checking");
     const resultsRef = useRef(null);
 
-    const MAX = 2000;
+    const refreshHealth = useCallback(async () => {
+      setServerStatus(current => (current === "loading" ? current : "checking"));
+      setServerStatus(await checkHealth());
+    }, []);
+
+    useEffect(() => { refreshHealth(); }, [refreshHealth]);
+
+    // Keep checking while the model warms up.
+    useEffect(() => {
+      if (serverStatus !== "loading") return;
+      const timer = setInterval(async () => {
+        const status = await checkHealth();
+        if (status !== "loading") setServerStatus(status);
+      }, HEALTH_POLL_MS);
+      return () => clearInterval(timer);
+    }, [serverStatus]);
+
+    const canAnalyze = serverStatus === "ready" && !loading && text.trim().length > 0;
 
     async function handleAnalyze() {
-      if (!text.trim() || loading) return;
+      if (!canAnalyze) return;
       setLoading(true);
       setError(null);
       setResults(null);
 
       try {
-        const res = await fetch(`${API_BASE}/analyze`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text }),
-        });
-
-        if (!res.ok) {
-          const err = await res.json();
-          throw new Error(err.detail || "Analysis failed.");
-        }
-
-        const data = await res.json();
-        setResults(data.patterns);
+        const patterns = await analyzeText(text);
+        setResults(patterns);
         setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
       } catch (e) {
-        setError(e.message);
+        if (e.offline) {
+          setServerStatus("offline");
+        } else if (e.status === 503) {
+          // The server restarted or is overloaded: show its status instead.
+          refreshHealth();
+          setError({ message: e.message, requestId: e.requestId });
+        } else {
+          setError({ message: e.message, requestId: e.requestId });
+        }
       } finally {
         setLoading(false);
       }
@@ -381,6 +540,11 @@
 
     function handleKeyDown(e) {
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") handleAnalyze();
+    }
+
+    function handleChange(e) {
+      setText(e.target.value.slice(0, MAX));
+      if (error) setError(null);
     }
 
     return (
@@ -397,36 +561,47 @@
           <div className="textarea-wrap">
             <textarea
               value={text}
-              onChange={e => setText(e.target.value.slice(0, MAX))}
+              onChange={handleChange}
               onKeyDown={handleKeyDown}
+              aria-label="Describe a recent behavior"
+              maxLength={MAX}
               placeholder="e.g. I've been avoiding a difficult conversation with my manager and keep telling myself I'll bring it up next week…"
               rows={6}
             />
           </div>
-          <div className="char-count">{text.length} / {MAX}</div>
+          <div className={`char-count ${text.length >= MAX ? "at-limit" : ""}`}>{text.length} / {MAX}</div>
 
-          <button onClick={handleAnalyze} disabled={loading || !text.trim()}>
+          <button onClick={handleAnalyze} disabled={!canAnalyze}>
             {loading && <span className="spinner" />}
             {loading ? "Analyzing…" : "Analyze — ⌘↵"}
           </button>
 
-          {error && <div className="error-msg">⚠ {error}</div>}
+          <ServerStatus status={serverStatus} onRetry={refreshHealth} />
+
+          {error && (
+            <div className="error-msg" role="alert">
+              ⚠ {error.message}
+              {error.requestId && <span className="request-id">Reference: {error.requestId}</span>}
+            </div>
+          )}
         </section>
 
         {(results !== null) && (
           <>
             <hr className="divider" />
-            <div ref={resultsRef}>
+            <div ref={resultsRef} aria-live="polite">
               <p className="results-header">
                 {results.length} pattern{results.length !== 1 ? "s" : ""} detected
               </p>
               {results.length === 0
                 ? <p className="empty">No strong patterns detected. Try describing in more detail.</p>
-                : results.map((p, i) => <PatternCard key={i} pattern={p} index={i} />)
+                : results.map((p, i) => <PatternCard key={`${p.name}-${i}`} pattern={p} index={i} />)
               }
             </div>
           </>
         )}
+
+        <p className="disclaimer">A self-reflection tool, not a clinical or diagnostic instrument.</p>
       </div>
     );
   }
