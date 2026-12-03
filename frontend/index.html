@@ -328,6 +328,110 @@
       color: var(--muted);
     }
 
+    /* Suggestions */
+    .section-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 56px 0 24px;
+    }
+
+    .suggestion-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 28px;
+      margin-bottom: 16px;
+      animation: fadeUp 0.5s ease both;
+    }
+
+    .suggestion-for {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 14px;
+    }
+
+    .suggestion-question {
+      font-size: 1.3rem;
+      font-weight: 300;
+      font-style: italic;
+      line-height: 1.5;
+      margin-bottom: 20px;
+    }
+
+    .practice-title {
+      font-size: 1.1rem;
+      font-weight: 400;
+      margin-bottom: 6px;
+    }
+
+    .practice-text {
+      font-size: 1.05rem;
+      font-weight: 300;
+      line-height: 1.7;
+      color: var(--text);
+      opacity: 0.85;
+    }
+
+    .suggestion-source {
+      margin-top: 18px;
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      line-height: 1.7;
+      color: var(--muted);
+    }
+
+    .suggestion-source a, .crisis-panel a { color: var(--accent2); text-underline-offset: 3px; }
+
+    .feedback-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+    }
+
+    .feedback-row button {
+      padding: 6px 14px;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+    }
+
+    /* Crisis */
+    .crisis-panel {
+      border: 1px solid rgba(122,156,197,0.35);
+      background: rgba(122,156,197,0.08);
+      border-radius: 2px;
+      padding: 32px;
+      margin-top: 8px;
+      animation: fadeUp 0.5s ease both;
+    }
+
+    .crisis-message {
+      font-size: 1.35rem;
+      font-weight: 300;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+
+    .crisis-resource {
+      font-size: 1.05rem;
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+
+    .crisis-resource strong { font-weight: 400; }
+
     /* Empty state */
     .empty {
       text-align: center;
@@ -433,7 +537,20 @@
     if (!body || !Array.isArray(body.patterns)) {
       throw new ApiError("The server sent an unexpected response. Please try again.", { requestId });
     }
-    return body.patterns;
+    return {
+      patterns: body.patterns,
+      suggestions: Array.isArray(body.suggestions) ? body.suggestions : [],
+      crisis: body.crisis || null,
+    };
+  }
+
+  async function sendFeedback(pattern, helpful) {
+    const res = await fetchWithTimeout(`${API_BASE}/feedback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pattern, helpful }),
+    }, 10000);
+    if (!res.ok) throw new ApiError("Couldn't save feedback.", { status: res.status });
   }
 
   // "checking" | "ready" | "loading" | "error" | "offline"
@@ -464,6 +581,65 @@
           <div className="score-bar-fill" style={{ width: `${pattern.score * 100}%` }} />
         </div>
         <p className="pattern-desc">{pattern.description}</p>
+      </div>
+    );
+  }
+
+  function FeedbackButtons({ pattern }) {
+    // "idle" | "sending" | "thanks" | "error"
+    const [state, setState] = useState("idle");
+
+    async function vote(helpful) {
+      setState("sending");
+      try {
+        await sendFeedback(pattern, helpful);
+        setState("thanks");
+      } catch {
+        setState("error");
+      }
+    }
+
+    if (state === "thanks") return <div className="feedback-row" role="status">Thank you for the feedback.</div>;
+    return (
+      <div className="feedback-row">
+        <span>Did this help?</span>
+        <button onClick={() => vote(true)} disabled={state === "sending"} aria-label={`Yes, the suggestion for ${pattern} helped`}>Yes</button>
+        <button onClick={() => vote(false)} disabled={state === "sending"} aria-label={`No, the suggestion for ${pattern} didn't help`}>Not really</button>
+        {state === "error" && <span role="alert">Couldn't save. Try again?</span>}
+      </div>
+    );
+  }
+
+  function SuggestionCard({ suggestion, index }) {
+    return (
+      <div className="suggestion-card" style={{ animationDelay: `${0.2 + index * 0.1}s` }}>
+        <p className="suggestion-for">For {suggestion.pattern.toLowerCase()}</p>
+        <p className="suggestion-question">{suggestion.question}</p>
+        <p className="practice-title">Try: {suggestion.practice.title}</p>
+        <p className="practice-text">{suggestion.practice.text}</p>
+        <p className="suggestion-source">
+          Based on {suggestion.based_on}.{" "}
+          <a href={suggestion.learn_more.url} target="_blank" rel="noopener noreferrer">
+            Learn more: {suggestion.learn_more.title}
+          </a>
+        </p>
+        <FeedbackButtons pattern={suggestion.pattern} />
+      </div>
+    );
+  }
+
+  function CrisisPanel({ crisis }) {
+    return (
+      <div className="crisis-panel" role="alert">
+        <p className="crisis-message">{crisis.message}</p>
+        {crisis.resources.map(r => (
+          <p className="crisis-resource" key={r.name}>
+            <strong>{r.name}</strong>
+            {r.contact && <> · {r.contact}</>}
+            {" · "}
+            <a href={r.url} target="_blank" rel="noopener noreferrer">{r.url.replace(/^https:\/\//, "").replace(/\/$/, "")}</a>
+          </p>
+        ))}
       </div>
     );
   }
@@ -511,7 +687,10 @@
       return () => clearInterval(timer);
     }, [serverStatus]);
 
-    const canAnalyze = serverStatus === "ready" && !loading && text.trim().length > 0;
+    // Allowed while the model warms up too: the server answers crisis
+    // messages with support resources even before the model is ready.
+    const serverUsable = serverStatus === "ready" || serverStatus === "loading";
+    const canAnalyze = serverUsable && !loading && text.trim().length > 0;
 
     async function handleAnalyze() {
       if (!canAnalyze) return;
@@ -520,8 +699,7 @@
       setResults(null);
 
       try {
-        const patterns = await analyzeText(text);
-        setResults(patterns);
+        setResults(await analyzeText(text));
         setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
       } catch (e) {
         if (e.offline) {
@@ -590,13 +768,25 @@
           <>
             <hr className="divider" />
             <div ref={resultsRef} aria-live="polite">
-              <p className="results-header">
-                {results.length} pattern{results.length !== 1 ? "s" : ""} detected
-              </p>
-              {results.length === 0
-                ? <p className="empty">No strong patterns detected. Try describing in more detail.</p>
-                : results.map((p, i) => <PatternCard key={`${p.name}-${i}`} pattern={p} index={i} />)
-              }
+              {results.crisis ? (
+                <CrisisPanel crisis={results.crisis} />
+              ) : (
+                <>
+                  <p className="results-header">
+                    {results.patterns.length} pattern{results.patterns.length !== 1 ? "s" : ""} detected
+                  </p>
+                  {results.patterns.length === 0
+                    ? <p className="empty">No strong patterns detected. Try describing in more detail.</p>
+                    : results.patterns.map((p, i) => <PatternCard key={`${p.name}-${i}`} pattern={p} index={i} />)
+                  }
+                  {results.suggestions.length > 0 && (
+                    <>
+                      <p className="section-label">Something you might try</p>
+                      {results.suggestions.map((s, i) => <SuggestionCard key={s.pattern} suggestion={s} index={i} />)}
+                    </>
+                  )}
+                </>
+              )}
             </div>
           </>
         )}

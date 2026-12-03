@@ -16,10 +16,25 @@ There was no ready-made dataset or model that maps behaviors to the emotions beh
 
 Patterns that score at least 70% of the top score are returned, each with a strength band (Very strong / Strong / Moderate / Weak).
 
+### Closing the loop: suggestions
+
+Knowing the pattern is only half of it, so for the top two patterns the app also offers a next step from a curated library (`backend/data/suggestions.json`):
+
+- **A reflective question**, such as "What feeling are you stepping away from when you avoid this?"
+- **A small practice of about two minutes**, such as "the 5-minute start" for avoidance coping
+- **What it's based on**: an established technique from CBT, DBT, ACT or self-compassion research, with a free "learn more" link from CCI, NHS Every Mind Matters, self-compassion.org or Greater Good in Action
+- **A "Did this help?" vote.** Only the pattern and the vote are stored, never the person's text.
+
+### Safety
+
+Before any analysis, the text is checked for crisis language, such as mentions of suicide or self-harm. If it's found, the app skips the analysis and shows support resources instead (988 in the US, Samaritans in the UK and Ireland, and findahelpline.com elsewhere). This works even while the model is still loading. The check is a broad keyword list, which favors showing resources when in doubt, but it can still miss indirect wording.
+
 ## Project structure
 
 ```
-backend/      FastAPI service (main.py), settings (config.py), classifier (model.py), tests/
+backend/      FastAPI service (main.py), settings (config.py), classifier (model.py),
+              suggestions and crisis check (suggestions.py), feedback storage (feedback.py),
+              suggestion library (data/suggestions.json), tests/
 frontend/     Single-page React UI (index.html) and backend address (config.js)
 notebooks/    Original Colab prototype
 eval/         Evaluation datasets and experiments (planned)
@@ -64,7 +79,9 @@ The backend address comes from `frontend/config.js` (default `http://localhost:8
 | Endpoint | Description |
 |---|---|
 | `GET /health` | `200` when the model is ready; `503` while it loads or if it failed |
-| `POST /analyze` | Body `{"text": "..."}`. Returns `{"patterns": [{"name", "description", "score", "band"}]}` |
+| `POST /analyze` | Body `{"text": "..."}`. Returns `patterns` (name, description, score, band), `suggestions` for the top two patterns (question, practice, based_on, learn_more), and `crisis`, which is `null` unless crisis language was detected; in that case it holds support resources and `patterns` is empty |
+| `POST /feedback` | Body `{"pattern": "Overwhelm", "helpful": true}`. Records a "Did this help?" vote |
+| `GET /feedback/summary` | Vote counts per pattern |
 
 Every error response has the form `{"detail": "<readable message>"}`:
 
@@ -89,6 +106,7 @@ Set these environment variables to change the defaults:
 | `INFERENCE_TIMEOUT_SECONDS` | `30` | Time limit per analysis, including waiting for a free slot |
 | `MAX_CONCURRENT_INFERENCES` | `2` | Analyses that can run at once |
 | `LOG_LEVEL` | `INFO` | Python log level |
+| `FEEDBACK_PATH` | a file in the system temp folder | Where votes are appended, as JSON lines. A free Hugging Face Space wipes its disk on restart, so votes there are short-term. |
 
 ## Tests
 
@@ -141,6 +159,9 @@ Both deploy through GitHub Actions on every push to `main` that touches their fo
 - [ ] Frontend tests and a smoke test against the real model
 - [x] Docker setup and deploy workflows (Hugging Face Spaces backend, GitHub Pages frontend)
 - [ ] Complete the one-time deployment setup and verify the live app
+- [x] Suggestions for the top patterns, a crisis-language safety check, and "Did this help?" feedback
+- [ ] Have the suggestion library reviewed by a qualified mental-health professional
+- [ ] Store feedback somewhere persistent (e.g. a Hugging Face dataset), and add a model-based crisis check alongside the keyword list
 
 **Level 3: Technical deep dive**
 - [ ] Redesign the label set into three separate groups

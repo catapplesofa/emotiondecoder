@@ -13,7 +13,9 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, field_validator
 
 from config import Settings
+from feedback import FeedbackStore
 from model import Classifier, analyze_behavior, load_classifier
+from suggestions import load_library, mentions_crisis, suggestions_for
 
 logger = logging.getLogger("emotiondecoder")
 
@@ -37,8 +39,45 @@ class PatternResult(BaseModel):
     band: str
 
 
+class Practice(BaseModel):
+    title: str
+    text: str
+
+
+class Link(BaseModel):
+    title: str
+    url: str
+
+
+class Suggestion(BaseModel):
+    pattern: str
+    question: str
+    practice: Practice
+    based_on: str
+    learn_more: Link
+
+
+class CrisisResource(BaseModel):
+    name: str
+    contact: str
+    url: str
+
+
+class CrisisInfo(BaseModel):
+    message: str
+    resources: list[CrisisResource]
+
+
 class AnalyzeResponse(BaseModel):
     patterns: list[PatternResult]
+    suggestions: list[Suggestion] = []
+    # Set instead of patterns when the text suggests the person may be at risk.
+    crisis: CrisisInfo | None = None
+
+
+class FeedbackRequest(BaseModel):
+    pattern: str
+    helpful: bool
 
 
 class ModelState:
@@ -93,6 +132,8 @@ def create_app(
     )
 
     state = ModelState()
+    library = load_library()
+    feedback_store = FeedbackStore(settings.feedback_path)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -172,6 +213,12 @@ def create_app(
                 status_code=422,
                 detail=f"Text must be under {settings.max_text_length} characters.",
             )
+        # Checked before the model, and regardless of whether it has loaded:
+        # someone at risk should see support resources, not pattern analysis.
+        if mentions_crisis(request.text):
+            logger.info("Crisis language detected; showing support resources [%s]",
+                        getattr(http_request.state, "request_id", "-"))
+            return {"patterns": [], "suggestions": [], "crisis": library["crisis"]}
         if state.status == "loading":
             raise HTTPException(status_code=503, detail="The model is still loading. Please try again in a minute.")
         if state.status == "error" or state.classifier is None:
@@ -211,7 +258,20 @@ def create_app(
             # without CORS headers and the page can't read it.
             logger.exception("Analysis failed [%s]", getattr(http_request.state, "request_id", "-"))
             raise HTTPException(status_code=500, detail="Something went wrong while analyzing. Please try again.")
-        return {"patterns": results}
+        return {"patterns": results, "suggestions": suggestions_for(results, library), "crisis": None}
+
+    @app.post("/feedback")
+    def feedback(request: FeedbackRequest, http_request: Request):
+        if request.pattern not in library["labels"]:
+            raise HTTPException(status_code=422, detail="Unknown pattern.")
+        feedback_store.record(
+            request.pattern, request.helpful, getattr(http_request.state, "request_id", None)
+        )
+        return {"status": "recorded"}
+
+    @app.get("/feedback/summary")
+    def feedback_summary():
+        return feedback_store.summary()
 
     return app
 

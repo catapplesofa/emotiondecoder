@@ -41,8 +41,12 @@ def label_name(index):
 
 
 @pytest.fixture
-def settings():
-    return Settings(allowed_origins=["http://localhost:5500"], inference_timeout_seconds=2)
+def settings(tmp_path):
+    return Settings(
+        allowed_origins=["http://localhost:5500"],
+        inference_timeout_seconds=2,
+        feedback_path=str(tmp_path / "feedback.jsonl"),
+    )
 
 
 @pytest.fixture

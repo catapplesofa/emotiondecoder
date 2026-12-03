@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "status": "DRAFT: needs editing in the author's voice and review by a qualified person before use",
+    "status": "Reviewed by the author. Review by a qualified mental-health professional is a planned next step.",
     "how_to_edit": "One entry per label, keyed by the label name without its emoji (must match model.py). 'question' is a reflective prompt; 'practice' is a small step of about two minutes; 'based_on' names the technique's origin; 'learn_more' is further reading, not necessarily the technique's original source.",
     "links_checked": "2026-12-03"
   },
