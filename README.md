@@ -39,7 +39,25 @@ frontend/     Single-page React UI (index.html) and backend address (config.js)
 notebooks/    Original Colab prototype
 eval/         Evaluation datasets and experiments (planned)
 deploy/       Hugging Face Space page (README with Space settings)
+scripts/      dev.sh: start the API and page together
+.devcontainer/  GitHub Codespaces / dev container setup
 ```
+
+## Run it in GitHub Codespaces (nothing installed on your computer)
+
+1. On the repo page, click **Code → Codespaces → Create codespace on main**.
+2. Wait for setup to finish. The first time takes several minutes, because it installs PyTorch and downloads the model; later starts are quick.
+3. In the codespace terminal, run:
+
+   ```bash
+   bash scripts/dev.sh
+   ```
+
+4. Open the link it prints (the forwarded port 8000 address ending in `/app/`). The page shows a warming-up notice for about a minute while the model loads.
+
+Stop the codespace when you're done (**Codespaces → ⋯ → Stop codespace**) so it doesn't use up your free monthly hours, and delete it if you won't need it again.
+
+`scripts/dev.sh` also works on any machine with the dependencies installed. It serves the page and the API together at `http://localhost:8000/app/`.
 
 ## Running locally
 
@@ -106,6 +124,7 @@ Set these environment variables to change the defaults:
 | `INFERENCE_TIMEOUT_SECONDS` | `30` | Time limit per analysis, including waiting for a free slot |
 | `MAX_CONCURRENT_INFERENCES` | `2` | Analyses that can run at once |
 | `LOG_LEVEL` | `INFO` | Python log level |
+| `SERVE_FRONTEND_DIR` | empty (off) | Also serve the page at `/app/` from this folder, so the page and API share one address. Used by `scripts/dev.sh`; leave unset in production. |
 | `FEEDBACK_PATH` | a file in the system temp folder | Where votes are appended, as JSON lines. A free Hugging Face Space wipes its disk on restart, so votes there are short-term. |
 
 ## Tests
