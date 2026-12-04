@@ -1,0 +1,22 @@
+{
+  "_meta": {
+    "note": "Case-insensitive regular expressions used by both the backend (Python re) and the in-browser engine (JavaScript RegExp). Keep to syntax both support: (?:...), \\b, ?, character classes. Apostrophes and whitespace are normalized before matching."
+  },
+  "patterns": [
+    "\\bkill(?:ing)? my ?self\\b",
+    "\\bsuicid(?:e|al)\\b",
+    "\\b(?:end|ending|take|taking) my (?:own )?life\\b",
+    "\\bend(?:ing)? it all\\b",
+    "\\b(?:want|wanna|going) to die\\b",
+    "\\bwanna die\\b",
+    "\\bwish i (?:was|were) dead\\b",
+    "\\bbetter off dead\\b",
+    "\\b(?:don'?t|do not|dont) want to (?:live|be alive|exist)\\b",
+    "\\b(?:don'?t|do not|dont) want to be here any ?more\\b",
+    "\\b(?:no reason|nothing) to live for\\b",
+    "\\bno reason to live\\b",
+    "\\b(?:hurt|harm|cut|cutting|hurting|harming) my ?self\\b",
+    "\\bself[- ]?harm(?:ing)?\\b",
+    "\\boverdos(?:e|ing)\\b"
+  ]
+}

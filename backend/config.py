@@ -47,6 +47,9 @@ class Settings:
     # Where "Did this help?" votes are appended. On a free Hugging Face Space
     # the disk is wiped on restart, so treat this as short-term storage.
     feedback_path: str = os.path.join(tempfile.gettempdir(), "emotiondecoder-feedback.jsonl")
+    # Development convenience: when set to the frontend folder, the API also
+    # serves the page at /app/, so both share one address (used in Codespaces).
+    serve_frontend_dir: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -58,4 +61,5 @@ class Settings:
             max_concurrent_inferences=_int_env("MAX_CONCURRENT_INFERENCES", cls.max_concurrent_inferences),
             log_level=os.getenv("LOG_LEVEL", cls.log_level).upper(),
             feedback_path=os.getenv("FEEDBACK_PATH") or cls.feedback_path,
+            serve_frontend_dir=os.getenv("SERVE_FRONTEND_DIR", cls.serve_frontend_dir),
         )

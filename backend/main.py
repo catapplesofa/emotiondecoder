@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import threading
 import time
 import uuid
@@ -9,12 +10,14 @@ from typing import Callable
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
 from config import Settings
 from feedback import FeedbackStore
 from model import Classifier, analyze_behavior, load_classifier
+from shared_data import shared_dir
 from suggestions import load_library, mentions_crisis, suggestions_for
 
 logger = logging.getLogger("emotiondecoder")
@@ -189,6 +192,20 @@ def create_app(
             content={"detail": "Something went wrong while analyzing. Please try again."},
             headers={"X-Request-ID": request_id},
         )
+
+    if settings.serve_frontend_dir:
+        frontend_dir = os.path.abspath(settings.serve_frontend_dir)
+        if not os.path.isfile(os.path.join(frontend_dir, "index.html")):
+            raise ValueError(f"SERVE_FRONTEND_DIR has no index.html: {frontend_dir}")
+
+        @app.get("/app", include_in_schema=False)
+        def app_without_slash():
+            return RedirectResponse(url="/app/")
+
+        # The page's in-browser engine reads the shared data files from ./shared/.
+        app.mount("/app/shared", StaticFiles(directory=str(shared_dir())), name="shared")
+        app.mount("/app", StaticFiles(directory=frontend_dir, html=True), name="frontend")
+        logger.info("Serving the frontend from %s at /app/", frontend_dir)
 
     @app.get("/")
     def root():

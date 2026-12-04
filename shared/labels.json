@@ -1,0 +1,127 @@
+{
+  "_meta": {
+    "note": "Single source of truth for the backend (model.py) and the in-browser engine. Each label is sent to the model as '<emoji> <name>: <description>'."
+  },
+  "labels": [
+    {
+      "emoji": "😨",
+      "name": "Fear response",
+      "description": "feeling anxious or defensive due to perceived threat or insecurity",
+      "group": "Core emotional drivers"
+    },
+    {
+      "emoji": "😳",
+      "name": "Shame reaction",
+      "description": "withdrawing or feeling inadequate due to self-judgment",
+      "group": "Core emotional drivers"
+    },
+    {
+      "emoji": "😠",
+      "name": "Anger defense",
+      "description": "reacting with irritation or frustration to protect oneself",
+      "group": "Core emotional drivers"
+    },
+    {
+      "emoji": "😢",
+      "name": "Sadness or loss response",
+      "description": "low energy or heaviness linked to disappointment or loss",
+      "group": "Core emotional drivers"
+    },
+    {
+      "emoji": "😵",
+      "name": "Overwhelm",
+      "description": "mental or emotional overload from excessive demands",
+      "group": "Core emotional drivers"
+    },
+    {
+      "emoji": "🥺",
+      "name": "Loneliness or attachment distress",
+      "description": "emotional discomfort from perceived disconnection",
+      "group": "Core emotional drivers"
+    },
+    {
+      "emoji": "😒",
+      "name": "Jealousy or comparison distress",
+      "description": "discomfort triggered by perceived threat to status or relationships",
+      "group": "Core emotional drivers"
+    },
+    {
+      "emoji": "😰",
+      "name": "Uncertainty anxiety",
+      "description": "stress caused by ambiguity or lack of control",
+      "group": "Core emotional drivers"
+    },
+    {
+      "emoji": "🏃‍♂️",
+      "name": "Avoidance coping",
+      "description": "delaying or distracting oneself from stressful tasks",
+      "group": "Coping patterns"
+    },
+    {
+      "emoji": "🤝",
+      "name": "People-pleasing",
+      "description": "prioritizing others' approval over personal needs",
+      "group": "Coping patterns"
+    },
+    {
+      "emoji": "📋",
+      "name": "Control-seeking",
+      "description": "attempting to reduce anxiety by excessive planning or organizing",
+      "group": "Coping patterns"
+    },
+    {
+      "emoji": "🤐",
+      "name": "Emotional suppression",
+      "description": "pushing away feelings instead of processing them",
+      "group": "Coping patterns"
+    },
+    {
+      "emoji": "🚪",
+      "name": "Withdrawal",
+      "description": "pulling back socially or emotionally in response to stress",
+      "group": "Coping patterns"
+    },
+    {
+      "emoji": "🔄",
+      "name": "Rumination",
+      "description": "repetitive negative thinking about past mistakes or worries",
+      "group": "Coping patterns"
+    },
+    {
+      "emoji": "✨",
+      "name": "Perfectionism",
+      "description": "setting overly high standards to avoid criticism or failure",
+      "group": "Coping patterns"
+    },
+    {
+      "emoji": "⚠️",
+      "name": "Self-sabotage",
+      "description": "behaviors that undermine goals due to internal conflict",
+      "group": "Coping patterns"
+    },
+    {
+      "emoji": "🤯",
+      "name": "Cognitive distortion",
+      "description": "irrational or exaggerated thinking patterns",
+      "group": "Cognitive mechanisms"
+    },
+    {
+      "emoji": "💣",
+      "name": "Catastrophizing",
+      "description": "expecting the worst possible outcome",
+      "group": "Cognitive mechanisms"
+    },
+    {
+      "emoji": "⚫⚪",
+      "name": "Black-and-white thinking",
+      "description": "viewing situations as all-or-nothing extremes",
+      "group": "Cognitive mechanisms"
+    },
+    {
+      "emoji": "👀",
+      "name": "Mind reading",
+      "description": "assuming others have negative thoughts or intentions without evidence",
+      "group": "Cognitive mechanisms"
+    }
+  ]
+}

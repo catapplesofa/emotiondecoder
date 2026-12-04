@@ -185,3 +185,32 @@ def test_response_includes_request_id(client_for):
     assert client.get("/health").headers["X-Request-ID"]
     res = client.get("/health", headers={"X-Request-ID": "abc123"})
     assert res.headers["X-Request-ID"] == "abc123"
+
+
+# --- serving the frontend in development --------------------------------------------
+
+FRONTEND_DIR = str(__import__("pathlib").Path(__file__).resolve().parents[2] / "frontend")
+
+
+def test_frontend_not_served_by_default(client_for):
+    assert client_for().get("/app/").status_code == 404
+
+
+def test_frontend_served_at_app_when_enabled(client_for):
+    client = client_for(app_settings=Settings(serve_frontend_dir=FRONTEND_DIR))
+    page = client.get("/app/")
+    assert page.status_code == 200
+    assert "What is your" in page.text
+    assert client.get("/app/config.js").status_code == 200
+    redirect = client.get("/app", follow_redirects=False)
+    assert redirect.status_code in (301, 302, 307) and redirect.headers["location"].endswith("/app/")
+    # The API keeps working alongside it.
+    assert client.get("/health").status_code == 200
+
+
+def test_frontend_dir_without_index_is_rejected(tmp_path):
+    import pytest
+    from main import create_app
+
+    with pytest.raises(ValueError, match="index.html"):
+        create_app(Settings(serve_frontend_dir=str(tmp_path)), loader=lambda _n: make_classifier())
