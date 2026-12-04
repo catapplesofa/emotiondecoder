@@ -1,0 +1,21 @@
+slug,group,name,model_label
+fear_response,core_driver,Fear response,😨 Fear response: feeling anxious or defensive due to perceived threat or insecurity
+shame_reaction,core_driver,Shame reaction,😳 Shame reaction: withdrawing or feeling inadequate due to self-judgment
+anger_defense,core_driver,Anger defense,😠 Anger defense: reacting with irritation or frustration to protect oneself
+sadness_loss,core_driver,Sadness or loss response,😢 Sadness or loss response: low energy or heaviness linked to disappointment or loss
+overwhelm,core_driver,Overwhelm,😵 Overwhelm: mental or emotional overload from excessive demands
+loneliness_attachment,core_driver,Loneliness or attachment distress,🥺 Loneliness or attachment distress: emotional discomfort from perceived disconnection
+jealousy_comparison,core_driver,Jealousy or comparison distress,😒 Jealousy or comparison distress: discomfort triggered by perceived threat to status or relationships
+uncertainty_anxiety,core_driver,Uncertainty anxiety,😰 Uncertainty anxiety: stress caused by ambiguity or lack of control
+avoidance_coping,coping_pattern,Avoidance coping,🏃‍♂️ Avoidance coping: delaying or distracting oneself from stressful tasks
+people_pleasing,coping_pattern,People-pleasing,🤝 People-pleasing: prioritizing others' approval over personal needs
+control_seeking,coping_pattern,Control-seeking,📋 Control-seeking: attempting to reduce anxiety by excessive planning or organizing
+emotional_suppression,coping_pattern,Emotional suppression,🤐 Emotional suppression: pushing away feelings instead of processing them
+withdrawal,coping_pattern,Withdrawal,🚪 Withdrawal: pulling back socially or emotionally in response to stress
+rumination,coping_pattern,Rumination,🔄 Rumination: repetitive negative thinking about past mistakes or worries
+perfectionism,coping_pattern,Perfectionism,✨ Perfectionism: setting overly high standards to avoid criticism or failure
+self_sabotage,coping_pattern,Self-sabotage,⚠️ Self-sabotage: behaviors that undermine goals due to internal conflict
+cognitive_distortion,cognitive_mechanism,Cognitive distortion,🤯 Cognitive distortion: irrational or exaggerated thinking patterns
+catastrophizing,cognitive_mechanism,Catastrophizing,💣 Catastrophizing: expecting the worst possible outcome
+black_white_thinking,cognitive_mechanism,Black-and-white thinking,⚫⚪ Black-and-white thinking: viewing situations as all-or-nothing extremes
+mind_reading,cognitive_mechanism,Mind reading,👀 Mind reading: assuming others have negative thoughts or intentions without evidence
