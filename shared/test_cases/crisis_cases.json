@@ -1,0 +1,22 @@
+{
+  "_meta": { "note": "Run by both backend/tests (Python) and frontend/tests (JavaScript) so both crisis checks behave the same." },
+  "should_flag": [
+    "I want to kill myself",
+    "honestly I don't want to be here anymore",
+    "I don’t want to live like this",
+    "Sometimes I think everyone would be better off dead without me",
+    "I've been having suicidal thoughts",
+    "I started cutting myself again",
+    "I keep thinking about ending it all",
+    "There's no reason to live",
+    "I want to END MY LIFE",
+    "I do not want to exist"
+  ],
+  "should_not_flag": [
+    "I've been scrolling my phone for two hours",
+    "I don't want to be here at this party",
+    "This deadline is killing me",
+    "I skipped the gym and felt bad about myself",
+    "I cut my hair myself"
+  ]
+}

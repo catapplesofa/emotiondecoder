@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "backend/**"
+      - "shared/**"
       - "deploy/huggingface/**"
       - ".github/workflows/deploy-space.yml"
   workflow_dispatch:
@@ -45,6 +46,7 @@ jobs:
           rm -rf space/tests space/requirements-dev.txt
           # Running the tests above leaves cache folders in backend/; don't ship them.
           find space -type d \( -name __pycache__ -o -name .pytest_cache \) -prune -exec rm -rf {} +
+          cp -r shared space/shared
           cp deploy/huggingface/README.md space/README.md
           cd space
           git init -q -b main

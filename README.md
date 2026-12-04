@@ -16,6 +16,20 @@ There was no ready-made dataset or model that maps behaviors to the emotions beh
 
 Patterns that score at least 70% of the top score are returned, each with a strength band (Very strong / Strong / Moderate / Weak).
 
+### Two ways to run the model
+
+| | In the browser (public site) | On a server (`backend/`) |
+|---|---|---|
+| Model | [DeBERTa-v3-xsmall zero-shot](https://huggingface.co/MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33), 8-bit (about 96 MB download, cached after the first visit) | BART-large-MNLI (about 1.6 GB) |
+| Runs on | The visitor's device, via [transformers.js](https://huggingface.co/docs/transformers.js) in a Web Worker | A server with about 3 GB of RAM |
+| Privacy | The text never leaves the device | The text is sent to the server (never logged) |
+| Speed | About 1–2 s per analysis on a laptop after loading | About 1–3 s on a small CPU |
+| Feedback votes | Not collected (no server) | Stored by `/feedback` |
+
+Both use the same labels, suggestions and crisis phrases from `shared/`, and the same post-processing: `frontend/engine.js` mirrors `backend/model.py` and `backend/suggestions.py`.
+
+**Early observation:** the small browser model is noticeably noisier than BART on this task. *"I said yes to helping my coworker again even though I'm exhausted"* came out as *Sadness or loss* at 96%, with *People-pleasing* at only 44%. Comparing the two properly, on a labeled test set, is part of Level 3.
+
 ### Closing the loop: suggestions
 
 Knowing the pattern is only half of it, so for the top two patterns the app also offers a next step from a curated library (`backend/data/suggestions.json`):
@@ -32,10 +46,13 @@ Before any analysis, the text is checked for crisis language, such as mentions o
 ## Project structure
 
 ```
+shared/       Labels, suggestion library, crisis phrases, and shared test cases
+              (read by both the backend and the page)
 backend/      FastAPI service (main.py), settings (config.py), classifier (model.py),
               suggestions and crisis check (suggestions.py), feedback storage (feedback.py),
-              suggestion library (data/suggestions.json), tests/
-frontend/     Single-page React UI (index.html) and backend address (config.js)
+              shared/ loader (shared_data.py), tests/
+frontend/     Page (index.html), engine choice (config.js), browser and server engines
+              (engine.js), in-browser model runner (worker.js), tests/
 notebooks/    Original Colab prototype
 eval/         Evaluation datasets and experiments (planned)
 deploy/       Hugging Face Space page (README with Space settings)
@@ -85,12 +102,16 @@ curl -X POST http://localhost:8000/analyze \
   -d '{"text": "I have been scrolling my phone for two hours"}'
 ```
 
-**Frontend**: open `frontend/index.html` in a browser while the backend is running, or serve the folder (`python -m http.server 5500` inside `frontend/`). On load, the page checks `/health`:
+**Frontend**: the easiest way is `bash scripts/dev.sh`, which serves the page from the backend at `http://localhost:8000/app/` using the server engine. To try the in-browser engine locally, serve the page together with `shared/`, the same way the Pages workflow does:
 
-- While the model warms up, it shows a loading notice and keeps checking every few seconds.
-- If the server can't be reached or the model failed to load, it says so and offers a Retry button.
+```bash
+mkdir -p /tmp/site/shared && cp frontend/*.js frontend/index.html /tmp/site/ && cp shared/*.json /tmp/site/shared/
+python -m http.server 5500 --directory /tmp/site   # then open http://localhost:5500/
+```
 
-The backend address comes from `frontend/config.js` (default `http://localhost:8000`); change `apiBase` there when deploying. For local testing you can override it with `?api=<url>`, e.g. `index.html?api=http://localhost:9000`. The override only works when the page itself is opened locally, so a shared link can't redirect someone's text to another server.
+`frontend/config.js` chooses the engine: `browser` by default, and `server` when the page is served at `/app/`. For local testing you can override it with `?engine=browser`, or with `?api=<backend url>` for the server engine. Overrides only work when the page itself is opened locally, so a shared link can't send someone's text to another server.
+
+Either way, the page shows the model's status: a download progress bar (browser), or a warming-up notice with checks every few seconds (server). On failure it shows a Retry button.
 
 ## API
 
@@ -137,16 +158,25 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-They also run on every push and pull request through GitHub Actions.
+The in-browser engine's logic (label building, filtering, bands, suggestions, crisis check) has its own tests, run with Node 22 or later:
+
+```bash
+node --test frontend/tests/*.test.mjs
+```
+
+The crisis-check cases live in `shared/test_cases/crisis_cases.json`, and both test suites run them, so the Python and JavaScript checks can't drift apart. All tests run on every push and pull request through GitHub Actions.
 
 ## Deployment
 
-- **Backend:** a [Hugging Face Space](https://huggingface.co/docs/hub/spaces-sdks-docker) built from `backend/Dockerfile`. The free CPU tier has enough memory for BART-large.
-- **Frontend:** GitHub Pages, at `https://catapplesofa.github.io/emotiondecoder/`.
+**Public site:** GitHub Pages at `https://catapplesofa.github.io/emotiondecoder/`, running the model **in the visitor's browser**. It needs no server, so it's free and always on.
 
-Both deploy through GitHub Actions on every push to `main` that touches their folder. Each workflow skips itself until it's configured. The backend workflow runs the tests before deploying.
+The Pages workflow tests the engine, then publishes the page plus `shared/` on every push to `main` that touches `frontend/` or `shared/`. One-time setup: in this repo's **Settings → Pages**, set **Source** to **GitHub Actions**.
 
-### One-time setup
+### Optional: hosting the BART backend
+
+The backend can also run as a [Hugging Face Space](https://huggingface.co/docs/hub/spaces-sdks-docker) built from `backend/Dockerfile`, for example to demo the full-size model. **Note:** as of late 2026, new free Hugging Face accounts often have no free CPU quota, so the Space stays paused ("Quota exceeded for flavor cpu-basic") unless you upgrade or pay for hardware. The deploy workflow mirrors `backend/` and `shared/` to the Space on every push to `main` that touches them, and skips itself until it's configured.
+
+#### One-time setup
 
 1. **Create the Space.** Sign in at huggingface.co and choose **New Space**.
    - Name it, e.g. `emotion-decoder`
@@ -157,13 +187,10 @@ Both deploy through GitHub Actions on every push to `main` that touches their fo
 4. **Add the settings in GitHub.** In this repo, go to **Settings → Secrets and variables → Actions**:
    - Secret `HF_TOKEN`: the token from step 3
    - Variable `HF_SPACE`: `<your-hf-username>/emotion-decoder`
-   - Variable `API_BASE`: the Space's direct URL, e.g. `https://<your-hf-username>-emotion-decoder.hf.space`. To get the exact URL, open the Space's **⋯ → Embed this Space** menu and copy **Direct URL**.
-5. **Turn on Pages.** In this repo's **Settings → Pages**, set **Source** to **GitHub Actions**.
-6. **Deploy.**
-   - In the **Actions** tab, run **Deploy backend to Hugging Face**. The first build takes about 10 minutes, because it installs PyTorch and downloads the model.
-   - When `<API_BASE>/health` returns `{"status": "ok"}`, run **Deploy frontend to GitHub Pages**.
+5. **Deploy.** In the **Actions** tab, run **Deploy backend to Hugging Face**. The first build takes about 10 minutes, because it installs PyTorch and downloads the model. Check that `https://<your-hf-username>-<space-name>.hf.space/health` returns `{"status": "ok"}`.
+6. **Point a page at it (optional).** Open a locally served page with `?api=<that URL>`, or set `engine: "server"` and `apiBase` in `frontend/config.js`.
 
-### Things to know
+#### Things to know
 
 - A free Space goes to sleep after about 48 hours without visitors. The next visit wakes it, which takes a minute or two.
 - While the Space is building or waking up, the page may say it can't reach the server. Click **Retry** after a moment.
@@ -175,14 +202,16 @@ Both deploy through GitHub Actions on every push to `main` that touches their fo
 - [x] Backend hardening: health check, timeouts, clearer errors, logging, restricted CORS
 - [x] Configurable API URL, plus loading, error and empty states in the frontend
 - [x] Backend tests (API, model logic, settings) with CI on GitHub Actions
-- [ ] Frontend tests and a smoke test against the real model
+- [x] Frontend engine tests (Node), with crisis cases shared between both test suites
+- [x] In-browser version: free, always-on public site where the text never leaves the device
 - [x] Docker setup and deploy workflows (Hugging Face Spaces backend, GitHub Pages frontend)
-- [ ] Complete the one-time deployment setup and verify the live app
+- [ ] Verify the live public site after this change deploys
 - [x] Suggestions for the top patterns, a crisis-language safety check, and "Did this help?" feedback
 - [ ] Have the suggestion library reviewed by a qualified mental-health professional
 - [ ] Store feedback somewhere persistent (e.g. a Hugging Face dataset), and add a model-based crisis check alongside the keyword list
 
 **Level 3: Technical deep dive**
+- [ ] Compare the in-browser model (DeBERTa-v3-xsmall) with BART on the labeled test set: accuracy versus size and speed
 - [ ] Redesign the label set into three separate groups
 - [ ] Build a hand-labeled evaluation set plus a mapped proxy dataset (EmpatheticDialogues)
 - [ ] Compare against baselines: keyword lexicon, BART-MNLI, DeBERTa-v3 zero-shot, embedding similarity, LLM prompting

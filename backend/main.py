@@ -17,6 +17,7 @@ from pydantic import BaseModel, field_validator
 from config import Settings
 from feedback import FeedbackStore
 from model import Classifier, analyze_behavior, load_classifier
+from shared_data import shared_dir
 from suggestions import load_library, mentions_crisis, suggestions_for
 
 logger = logging.getLogger("emotiondecoder")
@@ -201,6 +202,8 @@ def create_app(
         def app_without_slash():
             return RedirectResponse(url="/app/")
 
+        # The page's in-browser engine reads the shared data files from ./shared/.
+        app.mount("/app/shared", StaticFiles(directory=str(shared_dir())), name="shared")
         app.mount("/app", StaticFiles(directory=frontend_dir, html=True), name="frontend")
         logger.info("Serving the frontend from %s at /app/", frontend_dir)
 

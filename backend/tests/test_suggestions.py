@@ -4,7 +4,7 @@ from pathlib import Path
 
 from model import LABELS
 
-SUGGESTIONS = json.loads((Path(__file__).resolve().parents[1] / "data" / "suggestions.json").read_text())
+SUGGESTIONS = json.loads((Path(__file__).resolve().parents[2] / "shared" / "suggestions.json").read_text())
 
 
 def label_names():
@@ -68,27 +68,17 @@ def test_suggestions_for_skips_unknown_patterns_and_respects_limit():
 
 # --- crisis check -------------------------------------------------------------------
 
-@pytest.mark.parametrize("text", [
-    "I want to kill myself",
-    "honestly I don't want to be here anymore",
-    "I don’t want to live like this",            # curly apostrophe
-    "Sometimes I think everyone would be better off dead without me... I mean me",
-    "I've been having suicidal thoughts",
-    "I started cutting myself again",
-    "I keep thinking about ending it all",
-    "There's no reason to live",
-    "I want to END MY LIFE",
-])
+CRISIS_CASES = _json.loads(
+    (__import__("pathlib").Path(__file__).resolve().parents[2] / "shared" / "test_cases" / "crisis_cases.json").read_text()
+)
+
+
+@pytest.mark.parametrize("text", CRISIS_CASES["should_flag"])
 def test_crisis_language_is_detected(text):
     assert mentions_crisis(text)
 
 
-@pytest.mark.parametrize("text", [
-    "I've been scrolling my phone for two hours",
-    "I don't want to be here at this party",
-    "This deadline is killing me",
-    "I skipped the gym and felt bad about myself",
-])
+@pytest.mark.parametrize("text", CRISIS_CASES["should_not_flag"])
 def test_ordinary_text_is_not_flagged(text):
     assert not mentions_crisis(text)
 

@@ -319,6 +319,14 @@
 
     .char-count.at-limit { color: var(--accent); }
 
+    .privacy-note {
+      margin-top: 14px;
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
     .disclaimer {
       margin-top: 80px;
       text-align: center;
@@ -458,23 +466,30 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
 
-<script type="text/babel">
-  const { useState, useRef, useEffect, useCallback } = React;
+<script type="text/babel" data-type="module">
+  import { BrowserEngine, ServerEngine } from "./engine.js";
 
-  // Backend address: ?api=<url> in the page address wins, then config.js,
-  // then the local default. The ?api= override only works when the page itself
-  // is opened locally, so a shared link can't send someone's text elsewhere.
-  function resolveApiBase() {
+  const { useState, useRef, useEffect } = React;
+
+  const MAX = 2000;
+
+  // Pick the engine from config.js. The ?engine= and ?api= overrides only work
+  // when the page itself is opened locally, so a shared link can't send
+  // someone's text to another server.
+  function createEngine() {
+    const config = window.APP_CONFIG || {};
     const isLocalPage = ["localhost", "127.0.0.1", ""].includes(window.location.hostname);
-    const fromQuery = isLocalPage ? new URLSearchParams(window.location.search).get("api") : null;
-    const fromConfig = window.APP_CONFIG && window.APP_CONFIG.apiBase;
-    return (fromQuery || fromConfig || "http://localhost:8000").replace(/\/+$/, "");
+    const params = isLocalPage ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    const apiOverride = params.get("api");
+    const kind = apiOverride ? "server" : (params.get("engine") || config.engine || "browser");
+    if (kind === "server") {
+      return new ServerEngine(apiOverride || config.apiBase || "http://localhost:8000");
+    }
+    return new BrowserEngine({ model: config.browserModel });
   }
 
-  const API_BASE = resolveApiBase();
-  const MAX = 2000;
-  const REQUEST_TIMEOUT_MS = 45000;   // a bit longer than the server's own 30s limit
-  const HEALTH_POLL_MS = 3000;
+  const engine = createEngine();
+  const BROWSER_MODE = engine instanceof BrowserEngine;
 
   const BAND_CLASS = {
     "Very strong": "band-very-strong",
@@ -482,88 +497,6 @@
     "Moderate": "band-moderate",
     "Weak": "band-weak",
   };
-
-  // Shown when the server's error body has no readable "detail".
-  const STATUS_MESSAGES = {
-    422: "That description couldn't be analyzed. Please check it and try again.",
-    500: "Something went wrong while analyzing. Please try again.",
-    503: "The analysis server isn't ready yet. Please try again in a minute.",
-    504: "Analysis took too long. Please try a shorter description.",
-  };
-
-  class ApiError extends Error {
-    constructor(message, { status = null, requestId = null, offline = false } = {}) {
-      super(message);
-      this.status = status;
-      this.requestId = requestId;
-      this.offline = offline;
-    }
-  }
-
-  async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      return await fetch(url, { ...options, signal: controller.signal });
-    } catch (e) {
-      if (e.name === "AbortError") {
-        throw new ApiError("The server took too long to respond. Please try again.");
-      }
-      // fetch only throws a TypeError when the server can't be reached at all
-      // (down, wrong address, or blocked by CORS).
-      throw new ApiError(`Can't reach the analysis server at ${API_BASE}.`, { offline: true });
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  async function readJson(res) {
-    try { return await res.json(); } catch { return null; }
-  }
-
-  async function analyzeText(text) {
-    const res = await fetchWithTimeout(`${API_BASE}/analyze`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
-    });
-    const body = await readJson(res);
-    const requestId = res.headers.get("X-Request-ID");
-    if (!res.ok) {
-      const detail = body && typeof body.detail === "string" ? body.detail : null;
-      throw new ApiError(detail || STATUS_MESSAGES[res.status] || `Analysis failed (error ${res.status}).`,
-                         { status: res.status, requestId });
-    }
-    if (!body || !Array.isArray(body.patterns)) {
-      throw new ApiError("The server sent an unexpected response. Please try again.", { requestId });
-    }
-    return {
-      patterns: body.patterns,
-      suggestions: Array.isArray(body.suggestions) ? body.suggestions : [],
-      crisis: body.crisis || null,
-    };
-  }
-
-  async function sendFeedback(pattern, helpful) {
-    const res = await fetchWithTimeout(`${API_BASE}/feedback`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pattern, helpful }),
-    }, 10000);
-    if (!res.ok) throw new ApiError("Couldn't save feedback.", { status: res.status });
-  }
-
-  // "checking" | "ready" | "loading" | "error" | "offline"
-  async function checkHealth() {
-    try {
-      const res = await fetchWithTimeout(`${API_BASE}/health`, {}, 10000);
-      const body = await readJson(res);
-      if (res.ok) return "ready";
-      return body && body.status === "loading" ? "loading" : "error";
-    } catch {
-      return "offline";
-    }
-  }
 
   function PatternCard({ pattern, index }) {
     return (
@@ -592,7 +525,7 @@
     async function vote(helpful) {
       setState("sending");
       try {
-        await sendFeedback(pattern, helpful);
+        await engine.sendFeedback(pattern, helpful);
         setState("thanks");
       } catch {
         setState("error");
@@ -623,7 +556,7 @@
             Learn more: {suggestion.learn_more.title}
           </a>
         </p>
-        <FeedbackButtons pattern={suggestion.pattern} />
+        {engine.supportsFeedback && <FeedbackButtons pattern={suggestion.pattern} />}
       </div>
     );
   }
@@ -644,18 +577,19 @@
     );
   }
 
-  function ServerStatus({ status, onRetry }) {
-    if (status === "ready") return null;
-    const content = {
-      checking: <><span className="spinner" /> Connecting to the analysis server…</>,
-      loading: <><span className="spinner" /> The model is warming up. This can take a minute the first time.</>,
-      error: <>The model failed to load on the server. Please try again later.</>,
-      offline: <>Can't reach the analysis server at {API_BASE}.</>,
-    }[status];
+  function EngineStatus({ status, onRetry }) {
+    if (status.state === "ready") return null;
+    const defaults = {
+      checking: "Connecting to the analysis server…",
+      loading: "The model is warming up. This can take a minute the first time.",
+      error: "The model failed to load on the server. Please try again later.",
+      offline: engine.unreachable || "Can't reach the analysis server.",
+    };
+    const busy = status.state === "checking" || status.state === "loading";
     return (
-      <div className={`server-status status-${status}`} role="status" aria-live="polite">
-        <span>{content}</span>
-        {(status === "offline" || status === "error") && (
+      <div className={`server-status status-${status.state}`} role="status" aria-live="polite">
+        <span>{busy && <span className="spinner" />} {status.message || defaults[status.state]}</span>
+        {(status.state === "offline" || status.state === "error") && (
           <button className="link-button" onClick={onRetry}>Retry</button>
         )}
       </div>
@@ -667,29 +601,14 @@
     const [results, setResults] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
-    const [serverStatus, setServerStatus] = useState("checking");
+    const [status, setStatus] = useState({ state: "checking" });
     const resultsRef = useRef(null);
 
-    const refreshHealth = useCallback(async () => {
-      setServerStatus(current => (current === "loading" ? current : "checking"));
-      setServerStatus(await checkHealth());
-    }, []);
+    useEffect(() => { engine.start(setStatus); }, []);
 
-    useEffect(() => { refreshHealth(); }, [refreshHealth]);
-
-    // Keep checking while the model warms up.
-    useEffect(() => {
-      if (serverStatus !== "loading") return;
-      const timer = setInterval(async () => {
-        const status = await checkHealth();
-        if (status !== "loading") setServerStatus(status);
-      }, HEALTH_POLL_MS);
-      return () => clearInterval(timer);
-    }, [serverStatus]);
-
-    // Allowed while the model warms up too: the server answers crisis
-    // messages with support resources even before the model is ready.
-    const serverUsable = serverStatus === "ready" || serverStatus === "loading";
+    // Allowed while the model loads too: both engines answer crisis messages
+    // with support resources even before the model is ready.
+    const serverUsable = status.state === "ready" || status.state === "loading";
     const canAnalyze = serverUsable && !loading && text.trim().length > 0;
 
     async function handleAnalyze() {
@@ -699,18 +618,11 @@
       setResults(null);
 
       try {
-        setResults(await analyzeText(text));
+        setResults(await engine.analyze(text));
         setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
       } catch (e) {
-        if (e.offline) {
-          setServerStatus("offline");
-        } else if (e.status === 503) {
-          // The server restarted or is overloaded: show its status instead.
-          refreshHealth();
-          setError({ message: e.message, requestId: e.requestId });
-        } else {
-          setError({ message: e.message, requestId: e.requestId });
-        }
+        // An unreachable server is shown by the status line instead.
+        if (!e.offline) setError({ message: e.message, requestId: e.requestId });
       } finally {
         setLoading(false);
       }
@@ -754,7 +666,11 @@
             {loading ? "Analyzing…" : "Analyze — ⌘↵"}
           </button>
 
-          <ServerStatus status={serverStatus} onRetry={refreshHealth} />
+          <EngineStatus status={status} onRetry={() => engine.retry()} />
+
+          {BROWSER_MODE && (
+            <p className="privacy-note">Runs entirely in your browser. Your words never leave this device.</p>
+          )}
 
           {error && (
             <div className="error-msg" role="alert">
