@@ -29,3 +29,17 @@ jobs:
         with:
           node-version: "22"
       - run: node --test frontend/tests/*.test.mjs
+
+  eval:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: eval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The harness tests use only the no-ML baselines, so pytest is all they need.
+      - run: pip install pytest==9.2.0
+      - run: python -m pytest -q tests

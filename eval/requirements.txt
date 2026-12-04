@@ -1,0 +1,7 @@
+# Libraries for the model-based experiments (eval/run_eval.py). torch is not
+# listed: Colab already has a CUDA build. Elsewhere, install the CPU build first:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+# The floors (random, overlap) and the tests need none of these.
+transformers==5.3.0
+sentence-transformers==6.3.0
+sentencepiece==0.2.3
