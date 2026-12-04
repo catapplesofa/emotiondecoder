@@ -61,7 +61,7 @@ backend/      FastAPI service (main.py), settings (config.py), classifier (model
 frontend/     Page (index.html), engine choice (config.js), browser and server engines
               (engine.js), in-browser model runner (worker.js), tests/
 notebooks/    Original Colab prototype
-eval/         Evaluation datasets and experiments (planned)
+eval/         Hand-labeled evaluation set, labeling guide, experiment harness (run_eval.py)
 deploy/       Hugging Face Space page (README with Space settings)
 scripts/      dev.sh: start the API and page together
 .devcontainer/  GitHub Codespaces / dev container setup
@@ -212,7 +212,7 @@ The backend can also run as a [Hugging Face Space](https://huggingface.co/docs/h
 - [x] Frontend engine tests (Node), with crisis cases shared between both test suites
 - [x] In-browser version: free, always-on public site where the text never leaves the device
 - [x] Docker setup and deploy workflows (Hugging Face Spaces backend, GitHub Pages frontend)
-- [ ] Verify the live public site after this change deploys
+- [x] Verify the live public site
 - [x] Suggestions for the top patterns, a crisis-language safety check, and "Did this help?" feedback
 - [ ] Have the suggestion library reviewed by a qualified mental-health professional
 - [ ] Future: host the BART backend (paid or sponsored hardware) so the public site can offer the more accurate model, e.g. as a "full model" option, or by default if the browser model can't load
@@ -222,7 +222,10 @@ The backend can also run as a [Hugging Face Space](https://huggingface.co/docs/h
 - [ ] Compare the in-browser model (DeBERTa-v3-xsmall) with BART on the labeled test set: accuracy versus size and speed
 - [ ] Redesign the label set into three separate groups
 - [ ] Build a hand-labeled evaluation set plus a mapped proxy dataset (EmpatheticDialogues)
-- [ ] Compare against baselines: keyword lexicon, BART-MNLI, DeBERTa-v3 zero-shot, embedding similarity, LLM prompting
+- [x] Hand-labeled evaluation set (208 rows, dev/test split) and labeling guide
+- [x] Experiment harness: random and word-overlap floors, zero-shot models (BART, DeBERTa-v3 xsmall/base/large), embedding similarity; dev-tuned thresholds; Colab notebook
+- [ ] Run the experiments in Colab and record the results
+- [ ] LLM-prompting baseline (including a non-Claude model, since the evaluation set started as a Claude draft)
 - [ ] Measure macro-F1, top-3 accuracy, calibration and latency; run error analysis
 - [ ] Write up results and limitations
 
