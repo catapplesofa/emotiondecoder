@@ -28,6 +28,13 @@ Patterns that score at least 70% of the top score are returned, each with a stre
 
 Both use the same labels, suggestions and crisis phrases from `shared/`, and the same post-processing: `frontend/engine.js` mirrors `backend/model.py` and `backend/suggestions.py`.
 
+**Why the public site doesn't use BART on a server:** cost. BART-large needs a machine with about 3 GB of memory running around the clock, and free hosting no longer covers it:
+- Hugging Face Spaces' free CPU tier has no quota on new accounts (as of late 2026), so the Space stays paused.
+- Render's free tier has only 512 MB of memory.
+- Paid options cost real money for a portfolio project. Hugging Face's smallest paid CPU is about $0.03/hour, roughly $22 a month if always on.
+
+Running a smaller model in the visitor's browser costs nothing and is always available. The trade-off is accuracy. The backend, Dockerfile and deploy workflow are all ready, so hosting BART is a future step that only needs paid or sponsored hardware (see [Deployment](#deployment)).
+
 **Early observation:** the small browser model is noticeably noisier than BART on this task. *"I said yes to helping my coworker again even though I'm exhausted"* came out as *Sadness or loss* at 96%, with *People-pleasing* at only 44%. Comparing the two properly, on a labeled test set, is part of Level 3.
 
 ### Closing the loop: suggestions
@@ -208,6 +215,7 @@ The backend can also run as a [Hugging Face Space](https://huggingface.co/docs/h
 - [ ] Verify the live public site after this change deploys
 - [x] Suggestions for the top patterns, a crisis-language safety check, and "Did this help?" feedback
 - [ ] Have the suggestion library reviewed by a qualified mental-health professional
+- [ ] Future: host the BART backend (paid or sponsored hardware) so the public site can offer the more accurate model, e.g. as a "full model" option, or by default if the browser model can't load
 - [ ] Store feedback somewhere persistent (e.g. a Hugging Face dataset), and add a model-based crisis check alongside the keyword list
 
 **Level 3: Technical deep dive**
