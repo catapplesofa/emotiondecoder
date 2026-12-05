@@ -233,7 +233,8 @@ The backend can also run as a [Hugging Face Space](https://huggingface.co/docs/h
 - [x] Error analysis (`eval/ERROR_ANALYSIS.md`): *Cognitive distortion* needs redesigning, the correction over-penalizes each model's former favorites, and models label the visible reaction rather than the underlying driver
 - [x] Partial correction (α × baseline, tuned on dev): tried, no gain beyond noise, so the app keeps the full correction
 - [ ] Label redesign, as recommended by the error analysis
-- [ ] LLM-prompting baseline (including a non-Claude model, since the evaluation set started as a Claude draft)
+- [x] LLM-prompting baseline in the harness: an open model (Qwen3-4B, free on Colab) and Claude (optional, paid), with short or labeling-guide definitions
+- [ ] Run the LLM baselines in Colab and record the results
 - [ ] Measure macro-F1, top-3 accuracy, calibration and latency; run error analysis
 - [ ] Write up results and limitations
 

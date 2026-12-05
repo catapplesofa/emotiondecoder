@@ -7,6 +7,8 @@ Specs, as used on the command line:
     overlap                     floor: word overlap between the text and each label's name + description
     zeroshot:<hf model id>      NLI zero-shot classification (what the app does), e.g. facebook/bart-large-mnli
     embedding:<hf model id>     cosine similarity of sentence embeddings, e.g. sentence-transformers/all-MiniLM-L6-v2
+    llm:claude:<model id>       ask Claude for the top 3 (Anthropic API), e.g. llm:claude:claude-opus-5-5
+    llm:hf:<hf model id>        ask an open chat model for the top 3, e.g. llm:hf:Qwen/Qwen3-4B-Instruct-2507
 
 Heavy libraries (torch, transformers, sentence-transformers) are imported only
 when a model-based classifier is built, so the floors and tests run without them.
@@ -138,8 +140,17 @@ class EmbeddingClassifier:
 
 
 def build(spec: str, labels: list[Label], label_format: str | None = None,
-          template: str | None = None, seed: int = 0):
+          template: str | None = None, seed: int = 0, llm_definitions: str = "short", llm_effort: str = "medium"):
     kind, _, model = spec.partition(":")
+    if kind == "llm":
+        from .llm import ClaudeClassifier, HFChatClassifier
+
+        backend, _, llm_model = model.partition(":")
+        if backend == "claude":
+            return ClaudeClassifier(labels, llm_model or "claude-opus-5-5", llm_definitions, llm_effort)
+        if backend == "hf" and llm_model:
+            return HFChatClassifier(labels, llm_model, llm_definitions)
+        raise ValueError(f"unknown LLM spec {spec!r}; use llm:claude:<model id> or llm:hf:<hf model id>")
     if kind == "random":
         return RandomClassifier(labels, seed)
     if kind == "overlap":

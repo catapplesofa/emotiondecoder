@@ -5,3 +5,5 @@
 transformers==5.3.0
 sentence-transformers==6.3.0
 sentencepiece==0.2.3
+# LLM-prompting baseline with Claude (llm:claude:...); needs ANTHROPIC_API_KEY.
+anthropic==2.11.0

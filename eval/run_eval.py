@@ -5,6 +5,8 @@ Examples (from the repository root):
     python eval/run_eval.py zeroshot:facebook/bart-large-mnli
     python eval/run_eval.py zeroshot:facebook/bart-large-mnli --label-format name_desc
     python eval/run_eval.py embedding:sentence-transformers/all-MiniLM-L6-v2
+    python eval/run_eval.py llm:hf:Qwen/Qwen3-4B-Instruct-2507
+    python eval/run_eval.py llm:claude:claude-opus-5-5 --llm-definitions guide     # needs ANTHROPIC_API_KEY
     python eval/run_eval.py --from-predictions eval/results/<run>/predictions.jsonl
     python eval/run_eval.py --from-predictions eval/results/<run>/predictions.jsonl --debias dev-mean-logit
     python eval/run_eval.py --from-predictions eval/results/<run>/predictions.jsonl --debias neutral-logit --tune-alpha
@@ -94,7 +96,7 @@ def write_outputs(run_dir, name, rows, labels, scores, ms_per_item, probabilisti
     threshold = tune_threshold(dev, scores, slugs)
     results = {s: evaluate_split(rs, scores, slugs, threshold, probabilistic)
                for s, rs in (("dev", dev), ("test", test))}
-    meta = {"run": run_dir.name, "classifier": name, "ms_per_item": ms_per_item,
+    meta = {"run": run_dir.name, "classifier": name, "ms_per_item": ms_per_item, "probabilistic": probabilistic,
             "threshold_tuned_on": "dev", "n_dev": len(dev), "n_test": len(test), **(extra_meta or {})}
     (run_dir / "metrics.json").write_text(json.dumps({**meta, **results}, indent=2))
 
@@ -148,6 +150,10 @@ def main(argv=None):
                     help="how labels are written for the model (default: app for zeroshot, name_desc for embedding)")
     ap.add_argument("--template", help='zero-shot hypothesis template (default "This example is {}.")')
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--llm-definitions", choices=("short", "guide"), default="short",
+                    help="llm classifiers: one-line label descriptions, or the labeling guide's definitions")
+    ap.add_argument("--llm-effort", choices=("low", "medium", "high", "xhigh", "max"), default="medium",
+                    help="llm:claude classifiers: effort level (default medium)")
     ap.add_argument("--from-predictions", type=Path, help="recompute metrics from a saved predictions.jsonl")
     ap.add_argument("--debias", choices=debias.MODES,
                     help="subtract each label's usual score before ranking (estimated on dev texts or neutral texts)")
@@ -177,15 +183,23 @@ def main(argv=None):
                    if neutral_file.exists() else None)
         meta = json.loads((run_dir / "metrics.json").read_text())
         name = meta["classifier"].split(" +debias")[0]
+        probabilistic = meta.get("probabilistic", True)
+        if args.debias and not probabilistic:
+            raise SystemExit("--debias doesn't apply to this run: its scores are a ranking, not probabilities")
         report(run_dir, name, rows, labels, scores, neutral, meta["ms_per_item"], args.debias,
-               args.alpha, args.tune_alpha)
+               args.alpha, args.tune_alpha, probabilistic=probabilistic, stats=meta.get("llm_stats"))
         return
 
     for spec in args.specs:
-        clf = classifiers.build(spec, labels, args.label_format, args.template, args.seed)
+        clf = classifiers.build(spec, labels, args.label_format, args.template, args.seed,
+                                args.llm_definitions, args.llm_effort)
+        probabilistic = getattr(clf, "probabilistic", True)
+        if args.debias and not probabilistic:
+            raise SystemExit(f"--debias doesn't apply to {spec}: its scores are a ranking, not probabilities")
         print(f"Running {clf.name} on {len(rows)} rows")
         scores, ms = score_rows(clf, rows)
-        neutral = clf.score(debias.load_neutral_texts())
+        # Neutral sentences are only used by --debias, which needs probability-like scores.
+        neutral = clf.score(debias.load_neutral_texts()) if probabilistic else None
         safe = re.sub(r"[^A-Za-z0-9._-]+", "_", spec)[:60]
         run_dir = EVAL_DIR / "results" / f"{stamp}_{safe}"
         if args.label_format:
@@ -194,18 +208,24 @@ def main(argv=None):
         with open(run_dir / "predictions.jsonl", "w") as f:
             for row in rows:
                 f.write(json.dumps({"id": row.id, "split": row.split, "scores": scores[row.id]}) + "\n")
-        with open(run_dir / "neutral_predictions.jsonl", "w") as f:
-            for text, s in zip(debias.load_neutral_texts(), neutral):
-                f.write(json.dumps({"text": text, "scores": s}) + "\n")
-        report(run_dir, clf.name, rows, labels, scores, neutral, ms, None)
+        if neutral is not None:
+            with open(run_dir / "neutral_predictions.jsonl", "w") as f:
+                for text, s in zip(debias.load_neutral_texts(), neutral):
+                    f.write(json.dumps({"text": text, "scores": s}) + "\n")
+        stats = getattr(clf, "stats", None)
+        report(run_dir, clf.name, rows, labels, scores, neutral, ms, None, probabilistic=probabilistic, stats=stats)
+        if stats:
+            print("  " + ", ".join(f"{k}: {v}" for k, v in stats.items()))
         if args.debias:
             report(run_dir, clf.name, rows, labels, scores, neutral, ms, args.debias, args.alpha, args.tune_alpha)
 
 
-def report(run_dir, name, rows, labels, scores, neutral, ms, mode, alpha=1.0, tune=False):
+def report(run_dir, name, rows, labels, scores, neutral, ms, mode, alpha=1.0, tune=False,
+           probabilistic=True, stats=None):
     """Write metrics for raw scores (mode None) or bias-corrected scores."""
     if mode is None:
-        results, threshold = write_outputs(run_dir, name, rows, labels, scores, ms)
+        results, threshold = write_outputs(run_dir, name, rows, labels, scores, ms, probabilistic=probabilistic,
+                                           extra_meta={"llm_stats": stats} if stats else None)
     else:
         grid = None
         if tune:
