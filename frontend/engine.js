@@ -37,28 +37,43 @@ export function plainName(name) {
   return name.replace(/^[^A-Za-z]+/, "").trim();
 }
 
-export function probabilityBand(score) {
-  if (score >= 0.90) return "Very strong";
-  if (score >= 0.80) return "Strong";
-  if (score >= 0.60) return "Moderate";
-  return "Weak";
+/** How many patterns the app shows, strongest first (same as backend/model.py). */
+export const TOP_K = 3;
+const EPS = 1e-6;
+
+const logit = p => {
+  const q = Math.min(Math.max(p, EPS), 1 - EPS);
+  return Math.log(q / (1 - q));
+};
+
+/**
+ * Each label's score minus its usual score on neutral sentences
+ * (shared/label_baselines.json), so labels rank by how unusually high they
+ * score for this text. Mirrors corrected_scores() in backend/model.py.
+ * With no baselines, the raw scores are used.
+ */
+export function correctedScores(labels, scores, baselines) {
+  const out = {};
+  labels.forEach((label, i) => {
+    if (!baselines) { out[label] = scores[i]; return; }
+    const f = baselines.space === "logit" ? logit : (p => p);
+    out[label] = f(scores[i]) - baselines.baselines[plainName(label.split(":")[0])];
+  });
+  return out;
 }
 
-const round4 = x => Math.round(x * 10000) / 10000;
-
-/** Same filtering as backend/model.py: keep labels scoring at least 70% of the top score. */
-export function toPatterns(labels, scores) {
-  const maxScore = Math.max(...scores);
-  return labels
-    .map((label, i) => [label, scores[i]])
-    .filter(([, score]) => score >= maxScore * 0.7)
-    .map(([label, score]) => {
+/** The top patterns, strongest first, as { name, description, rank }. Same as backend/model.py. */
+export function toPatterns(labels, scores, baselines = null, topK = TOP_K) {
+  const adjusted = correctedScores(labels, scores, baselines);
+  return Object.keys(adjusted)
+    .sort((a, b) => (adjusted[b] - adjusted[a]) || (a < b ? -1 : a > b ? 1 : 0))
+    .slice(0, topK)
+    .map((label, i) => {
       const colon = label.indexOf(":");
       const name = colon === -1 ? label : label.slice(0, colon);
       const description = colon === -1 ? "" : label.slice(colon + 1);
-      return { name: name.trim(), description: description.trim(), score: round4(score), band: probabilityBand(score) };
-    })
-    .sort((a, b) => b.score - a.score);
+      return { name: name.trim(), description: description.trim(), rank: i + 1 };
+    });
 }
 
 export function suggestionsFor(patterns, library, limit = MAX_SUGGESTIONS) {
@@ -117,8 +132,8 @@ export class BrowserEngine {
     this.onStatus = onStatus;
     this._set({ state: "checking", message: "Preparing the analysis…" });
     try {
-      const [labels, library, crisis] = await Promise.all(
-        ["labels.json", "suggestions.json", "crisis_patterns.json"].map(async name => {
+      const [labels, library, crisis, baselines] = await Promise.all(
+        ["labels.json", "suggestions.json", "crisis_patterns.json", "label_baselines.json"].map(async name => {
           const res = await fetch(this.dataBase + name);
           if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
           return res.json();
@@ -126,6 +141,8 @@ export class BrowserEngine {
       this.labels = buildLabels(labels);
       this.library = library;
       this.mentionsCrisis = makeCrisisCheck(crisis);
+      this.baselines = baselines.models[this.model] || null;
+      if (!this.baselines) console.warn(`No label baselines for ${this.model}; ranking by raw scores.`);
     } catch (e) {
       this._set({ state: "error", message: "Couldn't load the app's data files. Please reload the page." });
       return;
@@ -203,7 +220,7 @@ export class BrowserEngine {
       throw new ApiError("The model is still downloading. Please try again in a moment.", { status: 503 });
     }
     const { labels, scores } = await this._classify(text);
-    const patterns = toPatterns(labels, scores);
+    const patterns = toPatterns(labels, scores, this.baselines);
     return { patterns, suggestions: suggestionsFor(patterns, this.library), crisis: null };
   }
 

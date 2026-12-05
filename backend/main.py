@@ -16,7 +16,7 @@ from pydantic import BaseModel, field_validator
 
 from config import Settings
 from feedback import FeedbackStore
-from model import Classifier, analyze_behavior, load_classifier
+from model import Classifier, analyze_behavior, load_baselines, load_classifier
 from shared_data import shared_dir
 from suggestions import load_library, mentions_crisis, suggestions_for
 
@@ -38,8 +38,7 @@ class AnalyzeRequest(BaseModel):
 class PatternResult(BaseModel):
     name: str
     description: str
-    score: float
-    band: str
+    rank: int  # 1 = strongest
 
 
 class Practice(BaseModel):
@@ -136,6 +135,10 @@ def create_app(
 
     state = ModelState()
     library = load_library()
+    baselines = load_baselines(settings.model_name)
+    if baselines is None:
+        logger.warning("No label baselines for %s in shared/label_baselines.json; "
+                       "ranking by raw scores without bias correction", settings.model_name)
     feedback_store = FeedbackStore(settings.feedback_path)
 
     @asynccontextmanager
@@ -252,7 +255,7 @@ def create_app(
         # Run the CPU-bound model in a worker thread. The slot is released only
         # when that thread finishes, even if this request times out first, so a
         # pile of slow requests can't overload the machine.
-        future = loop.run_in_executor(None, analyze_behavior, request.text, state.classifier)
+        future = loop.run_in_executor(None, analyze_behavior, request.text, state.classifier, baselines)
         timed_out = False
 
         def _finish(done: asyncio.Future) -> None:

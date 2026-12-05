@@ -1,0 +1,253 @@
+{
+ "_meta": {
+  "note": "Raw zero-shot scores (in shared/labels.json order) and the expected top 3 after each model's label-bias correction ('none' = no correction). Checked by both backend/tests and frontend/tests so the server and the browser rank identically."
+ },
+ "cases": [
+  {
+   "scores": [
+    0.85,
+    0.01,
+    0.01,
+    0.01,
+    0.9,
+    0.01,
+    0.01,
+    0.01,
+    0.95,
+    0.01,
+    0.01,
+    0.01,
+    0.01,
+    0.01,
+    0.01,
+    0.01,
+    0.01,
+    0.01,
+    0.01,
+    0.01
+   ],
+   "expected_top3": {
+    "none": [
+     "🏃‍♂️ Avoidance coping",
+     "😵 Overwhelm",
+     "😨 Fear response"
+    ],
+    "facebook/bart-large-mnli": [
+     "😵 Overwhelm",
+     "😨 Fear response",
+     "🏃‍♂️ Avoidance coping"
+    ],
+    "MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33": [
+     "😵 Overwhelm",
+     "🏃‍♂️ Avoidance coping",
+     "😨 Fear response"
+    ]
+   }
+  },
+  {
+   "scores": [
+    0.9753,
+    0.0475,
+    0.8578,
+    0.29,
+    0.145,
+    0.1186,
+    0.3089,
+    0.8155,
+    0.1814,
+    0.5814,
+    0.6386,
+    0.3727,
+    0.5476,
+    0.0637,
+    0.0605,
+    0.2065,
+    0.68,
+    0.4277,
+    0.3145,
+    0.5854
+   ],
+   "expected_top3": {
+    "none": [
+     "😨 Fear response",
+     "😠 Anger defense",
+     "😰 Uncertainty anxiety"
+    ],
+    "facebook/bart-large-mnli": [
+     "👀 Mind reading",
+     "😨 Fear response",
+     "📋 Control-seeking"
+    ],
+    "MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33": [
+     "😨 Fear response",
+     "📋 Control-seeking",
+     "🤯 Cognitive distortion"
+    ]
+   }
+  },
+  {
+   "scores": [
+    0.4533,
+    0.3002,
+    0.7938,
+    0.6986,
+    0.2446,
+    0.5743,
+    0.5251,
+    0.8744,
+    0.729,
+    0.2884,
+    0.9792,
+    0.1188,
+    0.4183,
+    0.7566,
+    0.1527,
+    0.489,
+    0.0401,
+    0.6679,
+    0.764,
+    0.5729
+   ],
+   "expected_top3": {
+    "none": [
+     "📋 Control-seeking",
+     "😰 Uncertainty anxiety",
+     "😠 Anger defense"
+    ],
+    "facebook/bart-large-mnli": [
+     "📋 Control-seeking",
+     "👀 Mind reading",
+     "⚫⚪ Black-and-white thinking"
+    ],
+    "MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33": [
+     "📋 Control-seeking",
+     "🔄 Rumination",
+     "😰 Uncertainty anxiety"
+    ]
+   }
+  },
+  {
+   "scores": [
+    0.8747,
+    0.3141,
+    0.6949,
+    0.5942,
+    0.5797,
+    0.4563,
+    0.8393,
+    0.9438,
+    0.4742,
+    0.6638,
+    0.0615,
+    0.7011,
+    0.6468,
+    0.9921,
+    0.8213,
+    0.285,
+    0.386,
+    0.6683,
+    0.0235,
+    0.4618
+   ],
+   "expected_top3": {
+    "none": [
+     "🔄 Rumination",
+     "😰 Uncertainty anxiety",
+     "😨 Fear response"
+    ],
+    "facebook/bart-large-mnli": [
+     "🔄 Rumination",
+     "✨ Perfectionism",
+     "👀 Mind reading"
+    ],
+    "MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33": [
+     "🔄 Rumination",
+     "😒 Jealousy or comparison distress",
+     "😰 Uncertainty anxiety"
+    ]
+   }
+  },
+  {
+   "scores": [
+    0.1687,
+    0.1179,
+    0.0598,
+    0.7677,
+    0.1301,
+    0.2481,
+    0.3912,
+    0.8707,
+    0.0814,
+    0.4493,
+    0.5493,
+    0.8826,
+    0.8186,
+    0.8633,
+    0.2789,
+    0.4155,
+    0.3591,
+    0.8834,
+    0.9568,
+    0.1516
+   ],
+   "expected_top3": {
+    "none": [
+     "⚫⚪ Black-and-white thinking",
+     "💣 Catastrophizing",
+     "🤐 Emotional suppression"
+    ],
+    "facebook/bart-large-mnli": [
+     "⚫⚪ Black-and-white thinking",
+     "🔄 Rumination",
+     "💣 Catastrophizing"
+    ],
+    "MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33": [
+     "🔄 Rumination",
+     "💣 Catastrophizing",
+     "🤐 Emotional suppression"
+    ]
+   }
+  },
+  {
+   "scores": [
+    0.1769,
+    0.2325,
+    0.2339,
+    0.485,
+    0.5889,
+    0.2632,
+    0.0051,
+    0.4191,
+    0.3695,
+    0.5662,
+    0.9522,
+    0.6901,
+    0.5155,
+    0.6174,
+    0.6758,
+    0.0549,
+    0.8987,
+    0.7794,
+    0.8738,
+    0.7973
+   ],
+   "expected_top3": {
+    "none": [
+     "📋 Control-seeking",
+     "🤯 Cognitive distortion",
+     "⚫⚪ Black-and-white thinking"
+    ],
+    "facebook/bart-large-mnli": [
+     "👀 Mind reading",
+     "📋 Control-seeking",
+     "⚫⚪ Black-and-white thinking"
+    ],
+    "MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33": [
+     "📋 Control-seeking",
+     "🤯 Cognitive distortion",
+     "🔄 Rumination"
+    ]
+   }
+  }
+ ]
+}

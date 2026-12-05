@@ -43,6 +43,9 @@ def label_name(index):
 @pytest.fixture
 def settings(tmp_path):
     return Settings(
+        # No baselines exist for this name, so API tests rank by raw scores;
+        # the correction itself is tested in test_model_and_config.py.
+        model_name="test/no-baselines",
         allowed_origins=["http://localhost:5500"],
         inference_timeout_seconds=2,
         feedback_path=str(tmp_path / "feedback.jsonl"),

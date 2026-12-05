@@ -40,7 +40,7 @@ jobs:
           mkdir site
           cp frontend/index.html frontend/config.js frontend/engine.js frontend/worker.js site/
           mkdir site/shared
-          cp shared/labels.json shared/suggestions.json shared/crisis_patterns.json site/shared/
+          cp shared/labels.json shared/suggestions.json shared/crisis_patterns.json shared/label_baselines.json site/shared/
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

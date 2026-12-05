@@ -1,35 +1,55 @@
+import json
+import math
+import re
+from pathlib import Path
+
 import pytest
 
 from config import DEFAULT_ALLOWED_ORIGINS, Settings
 from conftest import label_name, make_classifier
-from model import LABELS, analyze_behavior, probability_band
+from model import LABELS, analyze_behavior, corrected_scores, load_baselines
 
 
-@pytest.mark.parametrize(
-    ("score", "band"),
-    [(0.95, "Very strong"), (0.90, "Very strong"), (0.85, "Strong"), (0.80, "Strong"),
-     (0.70, "Moderate"), (0.60, "Moderate"), (0.59, "Weak"), (0.0, "Weak")],
-)
-def test_probability_band_boundaries(score, band):
-    assert probability_band(score) == band
+RANKING = json.loads((Path(__file__).resolve().parents[2] / "shared" / "test_cases" / "ranking_cases.json").read_text())
 
 
-def test_analyze_behavior_splits_name_and_description():
+def _fixed(scores):
+    return lambda text, labels, multi_label=True: {"labels": list(labels), "scores": scores}
+
+
+def test_analyze_behavior_returns_top_three_with_rank_and_description():
     shame = label_name(1)
-    results = analyze_behavior("I avoided my friends", make_classifier({shame: 0.9}))
-    assert results == [{
-        "name": shame,
-        "description": "withdrawing or feeling inadequate due to self-judgment",
-        "score": 0.9,
-        "band": "Very strong",
-    }]
+    scores = [0.01] * len(LABELS); scores[1] = 0.9
+    results = analyze_behavior("I avoided my friends", _fixed(scores))
+    assert len(results) == 3
+    assert results[0] == {"name": shame, "description": "withdrawing or feeling inadequate due to self-judgment", "rank": 1}
 
 
-def test_analyze_behavior_sorts_by_score_and_rounds():
-    a, b = label_name(2), label_name(3)
-    results = analyze_behavior("text", make_classifier({a: 0.812345, b: 0.9}))
-    assert [r["name"] for r in results] == [b, a]
-    assert results[1]["score"] == 0.8123
+def test_correction_worked_example():
+    # Label A usually scores 0.8 (logit +1.386), label B usually 0.2 (logit -1.386).
+    labels = ["😨 Fear response: a", "😳 Shame reaction: b"]
+    base = {"space": "logit", "baselines": {"Fear response": math.log(4), "Shame reaction": -math.log(4)}}
+    adjusted = corrected_scores(labels, [0.85, 0.6], base)
+    assert adjusted[labels[0]] == pytest.approx(math.log(0.85 / 0.15) - math.log(4))
+    assert adjusted[labels[1]] == pytest.approx(math.log(0.6 / 0.4) + math.log(4))
+    assert adjusted[labels[1]] > adjusted[labels[0]]          # the usually-low label wins
+    assert corrected_scores(labels, [0.85, 0.6], None) == {labels[0]: 0.85, labels[1]: 0.6}
+
+
+@pytest.mark.parametrize("model", ["none", "facebook/bart-large-mnli", "MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33"])
+def test_ranking_matches_shared_cases(model):
+    base = None if model == "none" else load_baselines(model)
+    for case in RANKING["cases"]:
+        got = [p["name"] for p in analyze_behavior("x", _fixed(case["scores"]), base)]
+        assert got == case["expected_top3"][model]
+
+
+def test_baselines_cover_every_label_for_both_app_models():
+    names = {re.sub(r"^[^A-Za-z]+", "", l.split(":", 1)[0]).strip() for l in LABELS}
+    for model in ("facebook/bart-large-mnli", "MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33"):
+        base = load_baselines(model)
+        assert base["space"] == "logit" and set(base["baselines"]) == names
+    assert load_baselines("some/unknown-model") is None
 
 
 def test_every_label_has_a_name_and_description():

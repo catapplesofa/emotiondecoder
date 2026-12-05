@@ -10,7 +10,7 @@ def test_health_ok_when_model_ready(client_for):
     client = client_for()
     res = client.get("/health")
     assert res.status_code == 200
-    assert res.json() == {"status": "ok", "model": "facebook/bart-large-mnli"}
+    assert res.json() == {"status": "ok", "model": "test/no-baselines"}
 
 
 def test_health_reports_loading_while_model_loads(client_for, release):
@@ -44,7 +44,7 @@ def test_health_reports_load_failure(client_for):
 
 # --- /analyze: success ---------------------------------------------------------
 
-def test_analyze_returns_patterns_above_70_percent_of_top_score(client_for):
+def test_analyze_returns_top_three_patterns_ranked(client_for):
     avoidance, overwhelm, fear = label_name(8), label_name(4), label_name(0)
     client = client_for(make_classifier({avoidance: 0.95, overwhelm: 0.7, fear: 0.5}))
 
@@ -52,15 +52,32 @@ def test_analyze_returns_patterns_above_70_percent_of_top_score(client_for):
 
     assert res.status_code == 200
     patterns = res.json()["patterns"]
-    # 0.95 * 0.7 = 0.665, so fear (0.5) and the 0.01 labels are filtered out.
-    assert [p["name"] for p in patterns] == [avoidance, overwhelm]
+    assert [p["name"] for p in patterns] == [avoidance, overwhelm, fear]
     assert patterns[0] == {
         "name": avoidance,
         "description": "delaying or distracting oneself from stressful tasks",
-        "score": 0.95,
-        "band": "Very strong",
+        "rank": 1,
     }
-    assert patterns[1]["band"] == "Moderate"
+    assert [p["rank"] for p in patterns] == [1, 2, 3]
+    assert "score" not in patterns[0]   # percentages are no longer shown
+
+
+def test_app_applies_the_models_label_correction(client_for, settings):
+    # BART's baselines (shared/label_baselines.json) strongly favor Avoidance coping,
+    # so a high raw Avoidance score counts for less once corrected.
+    from dataclasses import replace
+    from model import LABELS, corrected_scores, load_baselines
+
+    avoidance, overwhelm, fear = label_name(8), label_name(4), label_name(0)
+    raw = {avoidance: 0.95, overwhelm: 0.9, fear: 0.85}
+    client = client_for(make_classifier(raw), app_settings=replace(settings, model_name="facebook/bart-large-mnli"))
+    names = [p["name"] for p in client.post("/analyze", json={"text": "x"}).json()["patterns"]]
+
+    scores = [raw.get(l.split(":", 1)[0], 0.01) for l in LABELS]
+    adjusted = corrected_scores(LABELS, scores, load_baselines("facebook/bart-large-mnli"))
+    expected = [l.split(":", 1)[0] for l in sorted(adjusted, key=lambda l: (-adjusted[l], l))[:3]]
+    assert names == expected
+    assert names[0] != avoidance
 
 
 def test_analyze_strips_whitespace_before_classifying(client_for):

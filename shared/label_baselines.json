@@ -1,0 +1,65 @@
+{
+  "_meta": {
+    "note": "Each label's average score on 24 everyday sentences (eval/data/neutral_texts.txt), per model. The app ranks labels by f(score) - baseline, where f is the log-odds when space is 'logit'. This removes the model's built-in preference for some labels. Regenerate with eval/compute_label_baselines.py (server models) or frontend/tools/label-baselines.html (in-browser model)."
+  },
+  "models": {
+    "facebook/bart-large-mnli": {
+      "space": "logit",
+      "reference": "eval/data/neutral_texts.txt",
+      "n_reference_texts": 24,
+      "computed": "2026-12-05",
+      "note": "PyTorch full precision, Colab run 2026-12-05; labels as the app sends them",
+      "baselines": {
+        "Anger defense": 1.169722,
+        "Avoidance coping": 3.186059,
+        "Black-and-white thinking": -1.98041,
+        "Catastrophizing": -0.967044,
+        "Cognitive distortion": -0.870032,
+        "Control-seeking": -1.18496,
+        "Emotional suppression": -0.474147,
+        "Fear response": 0.952186,
+        "Jealousy or comparison distress": -0.4609,
+        "Loneliness or attachment distress": 0.683962,
+        "Mind reading": -3.010463,
+        "Overwhelm": -1.543903,
+        "People-pleasing": -0.273703,
+        "Perfectionism": -2.160262,
+        "Rumination": -1.628563,
+        "Sadness or loss response": 1.793961,
+        "Self-sabotage": 0.351895,
+        "Shame reaction": 1.117082,
+        "Uncertainty anxiety": 1.822493,
+        "Withdrawal": -0.505217
+      }
+    },
+    "MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33": {
+      "space": "logit",
+      "reference": "eval/data/neutral_texts.txt",
+      "n_reference_texts": 24,
+      "computed": "2026-12-05",
+      "note": "transformers.js 4.3.2, 8-bit (q8) ONNX, run in the browser; labels as the app sends them",
+      "baselines": {
+        "Anger defense": -1.583094,
+        "Avoidance coping": -5.407315,
+        "Black-and-white thinking": -2.101311,
+        "Catastrophizing": -5.576688,
+        "Cognitive distortion": -5.872216,
+        "Control-seeking": -6.432613,
+        "Emotional suppression": -5.316742,
+        "Fear response": -4.696799,
+        "Jealousy or comparison distress": -6.449653,
+        "Loneliness or attachment distress": -3.679108,
+        "Mind reading": -5.245977,
+        "Overwhelm": -6.604752,
+        "People-pleasing": -4.579743,
+        "Perfectionism": -4.979642,
+        "Rumination": -6.711627,
+        "Sadness or loss response": -2.43396,
+        "Self-sabotage": -6.246324,
+        "Shame reaction": -6.640037,
+        "Uncertainty anxiety": -5.021904,
+        "Withdrawal": -4.018387
+      }
+    }
+  }
+}
