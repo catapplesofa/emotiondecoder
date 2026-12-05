@@ -7,6 +7,7 @@ Examples (from the repository root):
     python eval/run_eval.py embedding:sentence-transformers/all-MiniLM-L6-v2
     python eval/run_eval.py --from-predictions eval/results/<run>/predictions.jsonl
     python eval/run_eval.py --from-predictions eval/results/<run>/predictions.jsonl --debias dev-mean-logit
+    python eval/run_eval.py --from-predictions eval/results/<run>/predictions.jsonl --debias neutral-logit --tune-alpha
 
 Each run scores every row once (dev and test). The decision threshold is tuned
 on dev only and then applied unchanged to test. Report test numbers; use dev
@@ -19,6 +20,8 @@ One line per split is also appended to eval/results/summary.csv.
 
 --debias subtracts each label's usual score before ranking (see
 emoeval/debias.py). Its results go to a sibling folder <run>__debias-<mode>.
+--alpha subtracts only part of the usual score; --tune-alpha picks alpha from
+0, 0.1, ..., 1 by dev top-3 accuracy (then top-1; ties go to the larger alpha).
 """
 
 import argparse
@@ -34,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from emoeval import classifiers, debias  # noqa: E402
 from emoeval.data import EVAL_DIR, load_labels, load_rows  # noqa: E402
-from emoeval.metrics import confusion, evaluate_split, tune_threshold  # noqa: E402
+from emoeval.metrics import confusion, evaluate_split, ranking_metrics, tune_threshold  # noqa: E402
 
 SUMMARY_FIELDS = [
     "run", "classifier", "split", "n_rows", "top1_accuracy", "top3_accuracy", "top1_any_gold",
@@ -58,7 +61,7 @@ def _r(x):
     return "" if x is None else round(x, 4)
 
 
-def debiased(mode, rows, scores, neutral_scores):
+def debiased(mode, rows, scores, neutral_scores, alpha=1.0):
     """Apply label-bias correction; returns the adjusted scores and the baselines used."""
     source, space = debias.parse_mode(mode)
     if source == "dev":
@@ -69,7 +72,19 @@ def debiased(mode, rows, scores, neutral_scores):
                              "version of run_eval.py (older runs only support the dev-mean modes)")
         reference = neutral_scores
     base = debias.baselines(reference, space)
-    return {rid: debias.apply(s, base, space) for rid, s in scores.items()}, base
+    return {rid: debias.apply(s, base, space, alpha) for rid, s in scores.items()}, base
+
+
+def tune_alpha(mode, rows, scores, neutral_scores):
+    """Pick alpha on dev only: best top-3, then top-1, then the larger alpha."""
+    dev = [r for r in rows if r.split == "dev"]
+    grid = []
+    for a in debias.ALPHA_GRID:
+        adjusted, _ = debiased(mode, rows, scores, neutral_scores, a)
+        m = ranking_metrics(dev, adjusted)
+        grid.append({"alpha": a, "dev_top1": m["top1_accuracy"], "dev_top3": m["top3_accuracy"]})
+    best = max(grid, key=lambda g: (round(g["dev_top3"], 9), round(g["dev_top1"], 9), g["alpha"]))
+    return best["alpha"], grid
 
 
 def write_outputs(run_dir, name, rows, labels, scores, ms_per_item, probabilistic=True, extra_meta=None):
@@ -136,9 +151,17 @@ def main(argv=None):
     ap.add_argument("--from-predictions", type=Path, help="recompute metrics from a saved predictions.jsonl")
     ap.add_argument("--debias", choices=debias.MODES,
                     help="subtract each label's usual score before ranking (estimated on dev texts or neutral texts)")
+    ap.add_argument("--alpha", type=float, default=1.0,
+                    help="with --debias: fraction of the usual score to subtract, 0..1 (default 1 = full)")
+    ap.add_argument("--tune-alpha", action="store_true",
+                    help="with --debias: choose alpha from 0, 0.1, ..., 1 on dev, then report test once")
     args = ap.parse_args(argv)
     if not args.specs and not args.from_predictions:
         ap.error("give at least one classifier spec, or --from-predictions")
+    if (args.tune_alpha or args.alpha != 1.0) and not args.debias:
+        ap.error("--alpha and --tune-alpha need --debias")
+    if not 0.0 <= args.alpha <= 1.0:
+        ap.error("--alpha must be between 0 and 1")
 
     labels = load_labels()
     rows = load_rows(labels=labels)
@@ -154,7 +177,8 @@ def main(argv=None):
                    if neutral_file.exists() else None)
         meta = json.loads((run_dir / "metrics.json").read_text())
         name = meta["classifier"].split(" +debias")[0]
-        report(run_dir, name, rows, labels, scores, neutral, meta["ms_per_item"], args.debias)
+        report(run_dir, name, rows, labels, scores, neutral, meta["ms_per_item"], args.debias,
+               args.alpha, args.tune_alpha)
         return
 
     for spec in args.specs:
@@ -175,21 +199,30 @@ def main(argv=None):
                 f.write(json.dumps({"text": text, "scores": s}) + "\n")
         report(run_dir, clf.name, rows, labels, scores, neutral, ms, None)
         if args.debias:
-            report(run_dir, clf.name, rows, labels, scores, neutral, ms, args.debias)
+            report(run_dir, clf.name, rows, labels, scores, neutral, ms, args.debias, args.alpha, args.tune_alpha)
 
 
-def report(run_dir, name, rows, labels, scores, neutral, ms, mode):
+def report(run_dir, name, rows, labels, scores, neutral, ms, mode, alpha=1.0, tune=False):
     """Write metrics for raw scores (mode None) or bias-corrected scores."""
     if mode is None:
         results, threshold = write_outputs(run_dir, name, rows, labels, scores, ms)
     else:
-        adjusted, base = debiased(mode, rows, scores, neutral)
-        name = f"{name} +debias({mode})"
-        run_dir = run_dir.with_name(f"{run_dir.name}__debias-{mode}")
+        grid = None
+        if tune:
+            alpha, grid = tune_alpha(mode, rows, scores, neutral)
+        adjusted, base = debiased(mode, rows, scores, neutral, alpha)
+        suffix = "" if alpha == 1.0 and not tune else f", alpha={alpha:g}" + (" tuned on dev" if tune else "")
+        name = f"{name} +debias({mode}{suffix})"
+        dir_suffix = "" if alpha == 1.0 and not tune else f"-a{alpha:.1f}" + ("-tuned" if tune else "")
+        run_dir = run_dir.with_name(f"{run_dir.name}__debias-{mode}{dir_suffix}")
         run_dir.mkdir(exist_ok=True)
         (run_dir / "label_baselines.json").write_text(json.dumps(base, indent=2))
-        results, threshold = write_outputs(run_dir, name, rows, labels, adjusted, ms,
-                                           probabilistic=False, extra_meta={"debias": mode})
+        if grid:
+            (run_dir / "alpha_tuning.json").write_text(json.dumps(grid, indent=2))
+            print(f"  alpha chosen on dev: {alpha:g}  (" + ", ".join(
+                f"{g['alpha']:g}: top-3 {g['dev_top3'] * 100:.0f}%" for g in grid) + ")")
+        results, threshold = write_outputs(run_dir, name, rows, labels, adjusted, ms, probabilistic=False,
+                                           extra_meta={"debias": mode, "alpha": alpha, "alpha_tuned_on_dev": tune})
     print_table(name, results, threshold, ms)
     print(f"  saved to {run_dir}")
 
