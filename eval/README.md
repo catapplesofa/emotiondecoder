@@ -52,6 +52,49 @@ Floors measured on test:
 
 Keyword-style overlap barely beats random, so the set can't be solved by spotting label words.
 
+## Label-bias correction (`--debias`)
+
+Zero-shot models score some labels high for almost any text. DeBERTa-v3-base, for example, ranked *Sadness or loss* first for 105 of 139 test rows. `--debias` subtracts each label's usual score before ranking:
+
+```
+adjusted[label] = f(score[label]) - average of f(score[label]) over reference texts
+```
+
+`f` is the raw score, or its log-odds for the `-logit` modes. The reference texts are either the **dev** texts (`dev-mean`, `dev-mean-logit`), which uses only the texts, never their labels, or **24 everyday sentences** in `data/neutral_texts.txt` (`neutral`, `neutral-logit`). The neutral modes are a form of contextual calibration and need no evaluation data, so their 20 numbers per model could ship with the app.
+
+```bash
+python eval/run_eval.py --from-predictions results/<run>/predictions.jsonl --debias dev-mean-logit
+```
+
+Corrected scores aren't probabilities, so the app's 70% rule and ECE aren't reported for them. Results go to `results/<run>__debias-<mode>/`, together with the `label_baselines.json` that was subtracted. Runs made before this option existed have no `neutral_predictions.jsonl`, so only the dev modes work on them.
+
+## Results so far
+
+From the Colab run of 2026-12-05 (T4 GPU), with the correction applied afterwards to the saved predictions. Each model's correction mode was **chosen on dev**, by top-3 then top-1, and test was then evaluated once. The test split has 139 rows with a primary label.
+
+| Model (labels as the app sends them) | Correction chosen on dev | Test top-1 | Test top-3 | Test macro-F1 (tuned) |
+|---|---|---|---|---|
+| BART-large-MNLI (backend) | none | 32.4% | 44.6% | 29.0 |
+| BART-large-MNLI (backend) | dev-mean-logit | **48.9%** | **74.8%** | 38.1 |
+| DeBERTa-v3-large zero-shot | none | 37.4% | 56.1% | 38.3 |
+| DeBERTa-v3-large zero-shot | dev-mean | 40.3% | 71.9% | 39.5 |
+| DeBERTa-v3-base zero-shot | dev-mean-logit | 36.7% | 64.0% | 35.6 |
+| DeBERTa-v3-xsmall (in-browser) | none | 21.6% | 36.7% | 22.0 |
+| DeBERTa-v3-xsmall (in-browser) | dev-mean-logit | 24.5% | 51.8% | 24.0 |
+| MPNet embeddings (name + description) | dev-mean | 26.6% | 56.1% | 24.6 |
+| Floors: overlap / random | none | 8.6% / 7.2% | 18.7% / 15.1% | about 15 |
+
+What holds up under paired bootstrap 95% intervals (10,000 resamples of the test rows):
+- **The correction clearly helps BART:** +16.5 top-1 [+7.9, +25.2] and +30.2 top-3 [+20.9, +40.3]. It also clearly helps top-3 for DeBERTa-large (+15.8) and the in-browser model (+15.1). Their top-1 gains (+2.9 each) could be chance.
+- **Corrected BART vs corrected DeBERTa-large:** the difference could be chance on both metrics.
+- **Corrected BART vs the in-browser model:** BART is clearly better, by +24.5 top-1 and +23.0 top-3. That's the accuracy cost of running free and private in the browser.
+- **MPNet vs the in-browser model:** with both corrected, the difference could be chance.
+- **Label wording** (emoji or not, name only) and the alternative template made no consistent difference. The alternative template clearly hurt the xsmall model.
+- **Hard labels:** in the uncorrected results, *Cognitive distortion* (the catch-all) was never among the first three guesses of BART, DeBERTa-large or the in-browser model, and *Catastrophizing* rarely was (0–14%).
+- **Calibration:** raw zero-shot scores are badly calibrated (ECE 0.4–0.8), so the percentages the app shows overstate confidence.
+
+Caveats: 7 test rows per label (one row moves a per-label number by 14 points); 9 `none` rows in total; dev has only 60 labeled rows, so choosing settings on it is noisy; the set began as a Claude draft (see `LABELING_GUIDE.md`); timings are GPU timings.
+
 ## Outputs
 
 `results/` is git-ignored. Each run writes `results/<timestamp>_<spec>/` with `predictions.jsonl` (every score, for the error analysis), `metrics.json`, `per_label_test.csv` and `confusion_test.csv`, and appends one line per split to `results/summary.csv`. To recompute metrics without re-running a model: `python eval/run_eval.py --from-predictions results/<run>/predictions.jsonl`.

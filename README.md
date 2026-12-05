@@ -224,7 +224,10 @@ The backend can also run as a [Hugging Face Space](https://huggingface.co/docs/h
 - [ ] Build a hand-labeled evaluation set plus a mapped proxy dataset (EmpatheticDialogues)
 - [x] Hand-labeled evaluation set (208 rows, dev/test split) and labeling guide
 - [x] Experiment harness: random and word-overlap floors, zero-shot models (BART, DeBERTa-v3 xsmall/base/large), embedding similarity; dev-tuned thresholds; Colab notebook
-- [ ] Run the experiments in Colab and record the results
+- [x] Run the experiments in Colab and record the results (see `eval/README.md`)
+- [x] Label-bias correction (`--debias`): on test, BART improves from 32% to 49% top-1 and from 45% to 75% top-3
+- [ ] Re-run in Colab for the neutral-sentence correction, which could ship with the app
+- [ ] Error analysis of the remaining mistakes
 - [ ] LLM-prompting baseline (including a non-Claude model, since the evaluation set started as a Claude draft)
 - [ ] Measure macro-F1, top-3 accuracy, calibration and latency; run error analysis
 - [ ] Write up results and limitations

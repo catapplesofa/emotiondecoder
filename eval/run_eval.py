@@ -6,14 +6,19 @@ Examples (from the repository root):
     python eval/run_eval.py zeroshot:facebook/bart-large-mnli --label-format name_desc
     python eval/run_eval.py embedding:sentence-transformers/all-MiniLM-L6-v2
     python eval/run_eval.py --from-predictions eval/results/<run>/predictions.jsonl
+    python eval/run_eval.py --from-predictions eval/results/<run>/predictions.jsonl --debias dev-mean-logit
 
 Each run scores every row once (dev and test). The decision threshold is tuned
 on dev only and then applied unchanged to test. Report test numbers; use dev
 for choosing settings.
 
-Outputs in eval/results/<run>/: predictions.jsonl (all scores), metrics.json,
-per_label_test.csv, confusion_test.csv. One line per split is also appended to
-eval/results/summary.csv.
+Outputs in eval/results/<run>/: predictions.jsonl (all scores),
+neutral_predictions.jsonl (scores for eval/data/neutral_texts.txt, used by the
+--debias neutral modes), metrics.json, per_label_test.csv, confusion_test.csv.
+One line per split is also appended to eval/results/summary.csv.
+
+--debias subtracts each label's usual score before ranking (see
+emoeval/debias.py). Its results go to a sibling folder <run>__debias-<mode>.
 """
 
 import argparse
@@ -27,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from emoeval import classifiers  # noqa: E402
+from emoeval import classifiers, debias  # noqa: E402
 from emoeval.data import EVAL_DIR, load_labels, load_rows  # noqa: E402
 from emoeval.metrics import confusion, evaluate_split, tune_threshold  # noqa: E402
 
@@ -53,14 +58,29 @@ def _r(x):
     return "" if x is None else round(x, 4)
 
 
-def write_outputs(run_dir, name, rows, labels, scores, ms_per_item):
+def debiased(mode, rows, scores, neutral_scores):
+    """Apply label-bias correction; returns the adjusted scores and the baselines used."""
+    source, space = debias.parse_mode(mode)
+    if source == "dev":
+        reference = [scores[r.id] for r in rows if r.split == "dev"]
+    else:
+        if not neutral_scores:
+            raise SystemExit(f"--debias {mode} needs neutral_predictions.jsonl; re-run the model with this "
+                             "version of run_eval.py (older runs only support the dev-mean modes)")
+        reference = neutral_scores
+    base = debias.baselines(reference, space)
+    return {rid: debias.apply(s, base, space) for rid, s in scores.items()}, base
+
+
+def write_outputs(run_dir, name, rows, labels, scores, ms_per_item, probabilistic=True, extra_meta=None):
     slugs = [l.slug for l in labels]
     dev = [r for r in rows if r.split == "dev"]
     test = [r for r in rows if r.split == "test"]
     threshold = tune_threshold(dev, scores, slugs)
-    results = {s: evaluate_split(rs, scores, slugs, threshold) for s, rs in (("dev", dev), ("test", test))}
+    results = {s: evaluate_split(rs, scores, slugs, threshold, probabilistic)
+               for s, rs in (("dev", dev), ("test", test))}
     meta = {"run": run_dir.name, "classifier": name, "ms_per_item": ms_per_item,
-            "threshold_tuned_on": "dev", "n_dev": len(dev), "n_test": len(test)}
+            "threshold_tuned_on": "dev", "n_dev": len(dev), "n_test": len(test), **(extra_meta or {})}
     (run_dir / "metrics.json").write_text(json.dumps({**meta, **results}, indent=2))
 
     with open(run_dir / "per_label_test.csv", "w", newline="") as f:
@@ -85,7 +105,7 @@ def write_outputs(run_dir, name, rows, labels, scores, ms_per_item):
                 "run": run_dir.name, "classifier": name, "split": split, "n_rows": m["n_rows"],
                 "top1_accuracy": _r(m["top1_accuracy"]), "top3_accuracy": _r(m["top3_accuracy"]),
                 "top1_any_gold": _r(m["top1_any_gold"]),
-                "macro_f1_app_rule": _r(m["app_rule"]["macro_f1"]),
+                "macro_f1_app_rule": _r(m["app_rule"]["macro_f1"]) if m["app_rule"] else "",
                 "macro_f1_tuned": _r(m["threshold_rule"]["macro_f1"]),
                 "micro_f1_tuned": _r(m["threshold_rule"]["micro_f1"]),
                 "none_accuracy_tuned": _r(m["threshold_rule"]["none_accuracy"]),
@@ -99,8 +119,9 @@ def print_table(name, results, threshold, ms):
     t = results["test"]
     pct = lambda x: "  n/a" if x is None else f"{x * 100:5.1f}"  # noqa: E731
     print(f"\n{name}")
+    app = t["app_rule"]["macro_f1"] if t["app_rule"] else None
     print(f"  test ({t['n_rows']} rows): top-1 {pct(t['top1_accuracy'])}%  top-3 {pct(t['top3_accuracy'])}%  "
-          f"macro-F1 app rule {pct(t['app_rule']['macro_f1'])}  tuned {pct(t['threshold_rule']['macro_f1'])} "
+          f"macro-F1 app rule {pct(app)}  tuned {pct(t['threshold_rule']['macro_f1'])} "
           f"(threshold {threshold:.3f} from dev)  'none' correct {pct(t['threshold_rule']['none_accuracy'])}%  "
           f"{ms:.0f} ms/item")
 
@@ -113,6 +134,8 @@ def main(argv=None):
     ap.add_argument("--template", help='zero-shot hypothesis template (default "This example is {}.")')
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--from-predictions", type=Path, help="recompute metrics from a saved predictions.jsonl")
+    ap.add_argument("--debias", choices=debias.MODES,
+                    help="subtract each label's usual score before ranking (estimated on dev texts or neutral texts)")
     args = ap.parse_args(argv)
     if not args.specs and not args.from_predictions:
         ap.error("give at least one classifier spec, or --from-predictions")
@@ -123,18 +146,22 @@ def main(argv=None):
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
 
     if args.from_predictions:
+        run_dir = args.from_predictions.parent
         records = [json.loads(line) for line in args.from_predictions.read_text().splitlines() if line]
         scores = {r["id"]: r["scores"] for r in records}
-        meta = json.loads((args.from_predictions.parent / "metrics.json").read_text())
-        run_dir = args.from_predictions.parent
-        results, threshold = write_outputs(run_dir, meta["classifier"], rows, labels, scores, meta["ms_per_item"])
-        print_table(meta["classifier"], results, threshold, meta["ms_per_item"])
+        neutral_file = run_dir / "neutral_predictions.jsonl"
+        neutral = ([json.loads(l)["scores"] for l in neutral_file.read_text().splitlines() if l]
+                   if neutral_file.exists() else None)
+        meta = json.loads((run_dir / "metrics.json").read_text())
+        name = meta["classifier"].split(" +debias")[0]
+        report(run_dir, name, rows, labels, scores, neutral, meta["ms_per_item"], args.debias)
         return
 
     for spec in args.specs:
         clf = classifiers.build(spec, labels, args.label_format, args.template, args.seed)
         print(f"Running {clf.name} on {len(rows)} rows")
         scores, ms = score_rows(clf, rows)
+        neutral = clf.score(debias.load_neutral_texts())
         safe = re.sub(r"[^A-Za-z0-9._-]+", "_", spec)[:60]
         run_dir = EVAL_DIR / "results" / f"{stamp}_{safe}"
         if args.label_format:
@@ -143,9 +170,28 @@ def main(argv=None):
         with open(run_dir / "predictions.jsonl", "w") as f:
             for row in rows:
                 f.write(json.dumps({"id": row.id, "split": row.split, "scores": scores[row.id]}) + "\n")
-        results, threshold = write_outputs(run_dir, clf.name, rows, labels, scores, ms)
-        print_table(clf.name, results, threshold, ms)
-        print(f"  saved to {run_dir.relative_to(EVAL_DIR.parent)}")
+        with open(run_dir / "neutral_predictions.jsonl", "w") as f:
+            for text, s in zip(debias.load_neutral_texts(), neutral):
+                f.write(json.dumps({"text": text, "scores": s}) + "\n")
+        report(run_dir, clf.name, rows, labels, scores, neutral, ms, None)
+        if args.debias:
+            report(run_dir, clf.name, rows, labels, scores, neutral, ms, args.debias)
+
+
+def report(run_dir, name, rows, labels, scores, neutral, ms, mode):
+    """Write metrics for raw scores (mode None) or bias-corrected scores."""
+    if mode is None:
+        results, threshold = write_outputs(run_dir, name, rows, labels, scores, ms)
+    else:
+        adjusted, base = debiased(mode, rows, scores, neutral)
+        name = f"{name} +debias({mode})"
+        run_dir = run_dir.with_name(f"{run_dir.name}__debias-{mode}")
+        run_dir.mkdir(exist_ok=True)
+        (run_dir / "label_baselines.json").write_text(json.dumps(base, indent=2))
+        results, threshold = write_outputs(run_dir, name, rows, labels, adjusted, ms,
+                                           probabilistic=False, extra_meta={"debias": mode})
+    print_table(name, results, threshold, ms)
+    print(f"  saved to {run_dir}")
 
 
 if __name__ == "__main__":
