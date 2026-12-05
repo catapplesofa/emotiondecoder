@@ -111,6 +111,10 @@ The second Colab run reproduced every raw result of the first exactly, to four d
 
 Caveats: 7 test rows per label (one row moves a per-label number by 14 points); 9 `none` rows in total; dev has only 60 labeled rows, so choosing settings on it is noisy; the set began as a Claude draft (see `LABELING_GUIDE.md`); timings are GPU timings.
 
+## Error analysis
+
+See [`ERROR_ANALYSIS.md`](ERROR_ANALYSIS.md) for where the models still go wrong after the correction, and why. `error_analysis.py` produces its tables.
+
 ## Outputs
 
 `results/` is git-ignored. Each run writes `results/<timestamp>_<spec>/` with `predictions.jsonl` (every score, for the error analysis), `metrics.json`, `per_label_test.csv` and `confusion_test.csv`, and appends one line per split to `results/summary.csv`. To recompute metrics without re-running a model: `python eval/run_eval.py --from-predictions results/<run>/predictions.jsonl`.

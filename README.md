@@ -230,7 +230,8 @@ The backend can also run as a [Hugging Face Space](https://huggingface.co/docs/h
 - [x] Label-bias correction (`--debias`): on test, BART improves from 32% to 49% top-1 and from 45% to 75% top-3
 - [x] Neutral-sentence correction re-run in Colab: it clearly improves top-3 for every model and needs no evaluation data
 - [x] Correction added to the app: label baselines per model (BART measured in PyTorch, the in-browser model measured in the browser at 8-bit), top-3 ranked display without percentages
-- [ ] Error analysis of the remaining mistakes
+- [x] Error analysis (`eval/ERROR_ANALYSIS.md`): *Cognitive distortion* needs redesigning, the correction over-penalizes each model's former favorites, and models label the visible reaction rather than the underlying driver
+- [ ] Label redesign and partial correction, as recommended by the error analysis
 - [ ] LLM-prompting baseline (including a non-Claude model, since the evaluation set started as a Claude draft)
 - [ ] Measure macro-F1, top-3 accuracy, calibration and latency; run error analysis
 - [ ] Write up results and limitations
