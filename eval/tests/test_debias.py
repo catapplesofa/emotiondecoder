@@ -66,3 +66,15 @@ def test_neutral_mode_needs_neutral_scores(tmp_path, monkeypatch):
     (run_dir / "neutral_predictions.jsonl").unlink()   # like runs made before this version
     with pytest.raises(SystemExit, match="neutral_predictions"):
         run_eval.main(["--from-predictions", str(run_dir / "predictions.jsonl"), "--debias", "neutral"])
+
+
+def test_error_analysis_runs_on_saved_predictions(tmp_path, monkeypatch, capsys):
+    import error_analysis
+    monkeypatch.setattr(run_eval, "EVAL_DIR", tmp_path)
+    monkeypatch.setattr(error_analysis, "EVAL_DIR", tmp_path)
+    run_eval.main(["random"])
+    [run_dir] = [p for p in (tmp_path / "results").iterdir() if p.is_dir()]
+    error_analysis.main([f"A={run_dir}:neutral-logit", f"B={run_dir}"])
+    out = capsys.readouterr().out
+    assert "Gold label in the top 3, per label" in out and "Most common confusions" in out
+    assert (tmp_path / "results" / "dev_misses.csv").exists()
