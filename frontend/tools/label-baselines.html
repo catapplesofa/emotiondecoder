@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Label baselines</title>
+  <style>
+    body { font-family: ui-monospace, Menlo, monospace; font-size: 13px; margin: 24px; background: #fff; color: #111; }
+    pre { background: #f4f4f4; padding: 12px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>In-browser model: label baselines</h1>
+  <p>
+    Measures each label's average log-odds score on the everyday sentences in
+    <code>eval/data/neutral_texts.txt</code>, using the exact model and settings
+    the public site runs (8-bit, in this browser). Paste the JSON below into
+    <code>shared/label_baselines.json</code> under <code>models</code>.
+  </p>
+  <p>Serve the <strong>repository root</strong> and open
+    <code>http://localhost:8000/frontend/tools/label-baselines.html</code>
+    (optionally with <code>?model=&lt;hugging face id&gt;</code>).</p>
+  <p id="status">Starting…</p>
+  <pre id="out"></pre>
+
+<script type="module">
+  import { buildLabels, plainName, DEFAULT_BROWSER_MODEL } from "../engine.js";
+
+  const status = document.getElementById("status");
+  const out = document.getElementById("out");
+  const model = new URLSearchParams(location.search).get("model") || DEFAULT_BROWSER_MODEL;
+
+  const labelsJson = await (await fetch("../../shared/labels.json")).json();
+  const labels = buildLabels(labelsJson);
+  const texts = (await (await fetch("../../eval/data/neutral_texts.txt")).text())
+    .split("\n").map(l => l.trim()).filter(l => l && !l.startsWith("#"));
+
+  const worker = new Worker("../worker.js", { type: "module" });
+  const next = () => new Promise(resolve => {
+    const handler = ({ data }) => {
+      if (data.type === "progress") { status.textContent = `Downloading ${model}…`; return; }
+      worker.removeEventListener("message", handler);
+      resolve(data);
+    };
+    worker.addEventListener("message", handler);
+  });
+
+  worker.postMessage({ type: "load", model });
+  const loaded = await next();
+  if (loaded.type !== "ready") throw new Error(loaded.message);
+
+  const logit = p => { const q = Math.min(Math.max(p, 1e-6), 1 - 1e-6); return Math.log(q / (1 - q)); };
+  const sums = Object.fromEntries(labels.map(l => [plainName(l.split(":")[0]), 0]));
+  for (const [i, text] of texts.entries()) {
+    status.textContent = `Scoring sentence ${i + 1} of ${texts.length}…`;
+    worker.postMessage({ type: "classify", id: i, text, labels });
+    const r = await next();
+    if (r.type !== "result") throw new Error(r.message);
+    r.labels.forEach((label, j) => { sums[plainName(label.split(":")[0])] += logit(r.scores[j]); });
+  }
+
+  const baselines = Object.fromEntries(Object.keys(sums).sort()
+    .map(name => [name, Math.round((sums[name] / texts.length) * 1e6) / 1e6]));
+  const entry = {
+    [model]: {
+      space: "logit",
+      reference: "eval/data/neutral_texts.txt",
+      n_reference_texts: texts.length,
+      computed: new Date().toISOString().slice(0, 10),
+      note: "transformers.js 4.3.2, 8-bit (q8) ONNX, run in the browser; labels as the app sends them",
+      baselines,
+    },
+  };
+  out.textContent = JSON.stringify(entry, null, 2);
+  status.textContent = `Done: ${texts.length} sentences.`;
+  window.__baselines = entry;
+  worker.terminate();
+</script>
+</body>
+</html>

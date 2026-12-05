@@ -35,7 +35,7 @@ python eval/run_eval.py embedding:sentence-transformers/all-MiniLM-L6-v2
 - Each run scores **every row once**. A decision threshold is tuned on **dev** only (maximizing macro-F1), then applied unchanged to **test**. Choose settings by their dev numbers, and quote test numbers only for the chosen settings.
 - **top-1 / top-3 accuracy:** the primary label is the first guess, or among the first three (`none` rows excluded). `top1_any_gold` also counts a first guess that matches an `also_present` label.
 - **macro-F1 / micro-F1:** quality of the predicted label *set* against primary + `also_present`, with two rules:
-  - **App rule:** keep labels scoring at least 70% of the top, as the app does. It always predicts something, so it can never get a `none` row right.
+  - **App rule:** keep labels scoring at least 70% of the top, the app's original rule (the app now shows the top 3 after correction instead). It always predicts something, so it can never get a `none` row right.
   - **Tuned threshold:** keep labels scoring at or above the dev-tuned threshold.
 - **`none_accuracy`:** on the 9 `none` rows, the share where nothing was predicted.
 - **ECE (expected calibration error):** the gap between the top score and actual top-1 accuracy. It's meaningful for zero-shot probabilities only, not embedding similarities.
@@ -66,7 +66,9 @@ adjusted[label] = f(score[label]) - average of f(score[label]) over reference te
 python eval/run_eval.py --from-predictions results/<run>/predictions.jsonl --debias dev-mean-logit
 ```
 
-Corrected scores aren't probabilities, so the app's 70% rule and ECE aren't reported for them. Results go to `results/<run>__debias-<mode>/`, together with the `label_baselines.json` that was subtracted. Runs made before this option existed have no `neutral_predictions.jsonl`, so only the dev modes work on them.
+To update the numbers the app uses: `python eval/compute_label_baselines.py results/<run> --model <model id>` for server models, or open `frontend/tools/label-baselines.html` for the in-browser model (instructions on the page).
+
+Corrected scores aren't probabilities, so the 70% rule and ECE aren't reported for them. Results go to `results/<run>__debias-<mode>/`, together with the `label_baselines.json` that was subtracted. Runs made before this option existed have no `neutral_predictions.jsonl`, so only the dev modes work on them.
 
 ## Results so far
 
@@ -92,6 +94,20 @@ What holds up under paired bootstrap 95% intervals (10,000 resamples of the test
 - **Label wording** (emoji or not, name only) and the alternative template made no consistent difference. The alternative template clearly hurt the xsmall model.
 - **Hard labels:** in the uncorrected results, *Cognitive distortion* (the catch-all) was never among the first three guesses of BART, DeBERTa-large or the in-browser model, and *Catastrophizing* rarely was (0–14%).
 - **Calibration:** raw zero-shot scores are badly calibrated (ECE 0.4–0.8), so the percentages the app shows overstate confidence.
+
+### Neutral-sentence correction (Colab re-run, 2026-12-05)
+
+The second Colab run reproduced every raw result of the first exactly, to four decimals, and added the neutral modes. For each model, the better neutral mode was chosen on dev; test is shown once.
+
+| Model | No correction (test top-1 / top-3) | Neutral correction | Dev-text correction |
+|---|---|---|---|
+| BART-large-MNLI (backend) | 32.4% / 44.6% | 40.3% / **71.2%** (neutral-logit) | 48.9% / 74.8% |
+| DeBERTa-v3-xsmall (in-browser) | 21.6% / 36.7% | 22.3% / **46.8%** (neutral-logit) | 24.5% / 51.8% |
+| DeBERTa-v3-large | 37.4% / 56.1% | 41.0% / **69.1%** (neutral) | 40.3% / 71.9% |
+
+- **The neutral correction clearly improves top-3** for all three: BART +26.6 [+17.3, +36.7], the in-browser model +10.1 [+1.4, +18.7], DeBERTa-large +12.9 [+5.0, +20.9]. The top-1 gains could be chance.
+- **The dev-text correction is clearly better than the neutral one in only one case,** BART top-1 (+8.6 [+1.4, +15.8]). Part of its edge may come from the dev and test texts sharing one writing style, since both come from the same draft. Real users won't share it, which is one reason the app uses the neutral version.
+- **Used in the app:** `neutral-logit` for both app models. BART's baselines come from this Colab run, at full precision as the server runs it. The in-browser model's baselines were measured in the browser with `frontend/tools/label-baselines.html`, because the site runs an 8-bit version. The two agree closely (rank correlation 0.97; mean difference 0.2 log-odds; largest difference *Loneliness*, 1.1).
 
 Caveats: 7 test rows per label (one row moves a per-label number by 14 points); 9 `none` rows in total; dev has only 60 labeled rows, so choosing settings on it is noisy; the set began as a Claude draft (see `LABELING_GUIDE.md`); timings are GPU timings.
 

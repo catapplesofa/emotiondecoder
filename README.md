@@ -14,7 +14,9 @@ There was no ready-made dataset or model that maps behaviors to the emotions beh
 - **Coping patterns**, such as avoidance coping, people-pleasing and rumination
 - **Cognitive mechanisms**, such as catastrophizing and black-and-white thinking
 
-Patterns that score at least 70% of the top score are returned, each with a strength band (Very strong / Strong / Moderate / Weak).
+Zero-shot models prefer some labels regardless of the text; BART, for example, rates *Avoidance coping* highly even for *"I bought groceries on the way home."* So before ranking, the app subtracts each label's **usual score**: its average on 24 everyday, neutral sentences, measured once per model and stored in `shared/label_baselines.json`. Labels are then ranked by how much more the description points to them than everyday behavior does.
+
+The app shows the **top 3 patterns in order** ("Most likely", then "Also possible"), without percentages. Raw zero-shot scores proved badly overconfident in testing, and corrected scores aren't percentages. On the held-out test set, this correction raised top-3 accuracy from 45% to 71% for BART and from 37% to 47% for the in-browser model (see `eval/README.md`).
 
 ### Two ways to run the model
 
@@ -35,7 +37,7 @@ Both use the same labels, suggestions and crisis phrases from `shared/`, and the
 
 Running a smaller model in the visitor's browser costs nothing and is always available. The trade-off is accuracy. The backend, Dockerfile and deploy workflow are all ready, so hosting BART is a future step that only needs paid or sponsored hardware (see [Deployment](#deployment)).
 
-**Early observation:** the small browser model is noticeably noisier than BART on this task. *"I said yes to helping my coworker again even though I'm exhausted"* came out as *Sadness or loss* at 96%, with *People-pleasing* at only 44%. Comparing the two properly, on a labeled test set, is part of Level 3.
+**Accuracy:** the small browser model is clearly less accurate than BART. With both corrected, BART's top-3 accuracy on the test set is 71% versus 47% for the browser model. Measuring this properly was part of Level 3; see `eval/README.md`.
 
 ### Closing the loop: suggestions
 
@@ -125,7 +127,7 @@ Either way, the page shows the model's status: a download progress bar (browser)
 | Endpoint | Description |
 |---|---|
 | `GET /health` | `200` when the model is ready; `503` while it loads or if it failed |
-| `POST /analyze` | Body `{"text": "..."}`. Returns `patterns` (name, description, score, band), `suggestions` for the top two patterns (question, practice, based_on, learn_more), and `crisis`, which is `null` unless crisis language was detected; in that case it holds support resources and `patterns` is empty |
+| `POST /analyze` | Body `{"text": "..."}`. Returns `patterns`, the top 3 after label-bias correction (name, description, rank), `suggestions` for the top two patterns (question, practice, based_on, learn_more), and `crisis`, which is `null` unless crisis language was detected; in that case it holds support resources and `patterns` is empty |
 | `POST /feedback` | Body `{"pattern": "Overwhelm", "helpful": true}`. Records a "Did this help?" vote |
 | `GET /feedback/summary` | Vote counts per pattern |
 
@@ -165,13 +167,13 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-The in-browser engine's logic (label building, filtering, bands, suggestions, crisis check) has its own tests, run with Node 22 or later:
+The in-browser engine's logic (label building, correction and ranking, suggestions, crisis check) has its own tests, run with Node 22 or later:
 
 ```bash
 node --test frontend/tests/*.test.mjs
 ```
 
-The crisis-check cases live in `shared/test_cases/crisis_cases.json`, and both test suites run them, so the Python and JavaScript checks can't drift apart. All tests run on every push and pull request through GitHub Actions.
+The crisis-check cases (`shared/test_cases/crisis_cases.json`) and ranking cases (`shared/test_cases/ranking_cases.json`, the expected top 3 under each model's correction) are run by both test suites, so the Python and JavaScript versions can't drift apart. All tests run on every push and pull request through GitHub Actions.
 
 ## Deployment
 
@@ -226,7 +228,8 @@ The backend can also run as a [Hugging Face Space](https://huggingface.co/docs/h
 - [x] Experiment harness: random and word-overlap floors, zero-shot models (BART, DeBERTa-v3 xsmall/base/large), embedding similarity; dev-tuned thresholds; Colab notebook
 - [x] Run the experiments in Colab and record the results (see `eval/README.md`)
 - [x] Label-bias correction (`--debias`): on test, BART improves from 32% to 49% top-1 and from 45% to 75% top-3
-- [ ] Re-run in Colab for the neutral-sentence correction, which could ship with the app
+- [x] Neutral-sentence correction re-run in Colab: it clearly improves top-3 for every model and needs no evaluation data
+- [x] Correction added to the app: label baselines per model (BART measured in PyTorch, the in-browser model measured in the browser at 8-bit), top-3 ranked display without percentages
 - [ ] Error analysis of the remaining mistakes
 - [ ] LLM-prompting baseline (including a non-Claude model, since the evaluation set started as a Claude draft)
 - [ ] Measure macro-F1, top-3 accuracy, calibration and latency; run error analysis

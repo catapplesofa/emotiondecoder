@@ -263,6 +263,15 @@
       transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
+    .results-note {
+      margin: -20px 0 28px;
+      font-size: 1rem;
+      font-weight: 300;
+      font-style: italic;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+
     .pattern-desc {
       font-size: 1rem;
       font-weight: 300;
@@ -491,27 +500,15 @@
   const engine = createEngine();
   const BROWSER_MODE = engine instanceof BrowserEngine;
 
-  const BAND_CLASS = {
-    "Very strong": "band-very-strong",
-    "Strong": "band-strong",
-    "Moderate": "band-moderate",
-    "Weak": "band-weak",
-  };
-
   function PatternCard({ pattern, index }) {
+    const top = pattern.rank === 1;
     return (
       <div className="pattern-card" style={{ animationDelay: `${index * 0.08}s` }}>
         <div className="pattern-top">
           <span className="pattern-name">{pattern.name}</span>
-          <div className="pattern-meta">
-            <span className="score-num">{(pattern.score * 100).toFixed(1)}%</span>
-            <span className={`band-badge ${BAND_CLASS[pattern.band] || "band-weak"}`}>
-              {pattern.band}
-            </span>
-          </div>
-        </div>
-        <div className="score-bar-wrap">
-          <div className="score-bar-fill" style={{ width: `${pattern.score * 100}%` }} />
+          <span className={`band-badge ${top ? "band-very-strong" : "band-moderate"}`}>
+            {top ? "Most likely" : "Also possible"}
+          </span>
         </div>
         <p className="pattern-desc">{pattern.description}</p>
       </div>
@@ -688,8 +685,10 @@
                 <CrisisPanel crisis={results.crisis} />
               ) : (
                 <>
-                  <p className="results-header">
-                    {results.patterns.length} pattern{results.patterns.length !== 1 ? "s" : ""} detected
+                  <p className="results-header">What may be underneath</p>
+                  <p className="results-note">
+                    Ranked by how much more this description points to each pattern than everyday behavior does.
+                    A starting point for reflection, not a verdict.
                   </p>
                   {results.patterns.length === 0
                     ? <p className="empty">No strong patterns detected. Try describing in more detail.</p>

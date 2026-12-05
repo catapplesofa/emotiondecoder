@@ -1,3 +1,5 @@
+import math
+import re
 from typing import Any, Callable
 
 from shared_data import read_json
@@ -20,40 +22,48 @@ def load_classifier(model_name: str) -> Classifier:
 LABELS = [f'{l["emoji"]} {l["name"]}: {l["description"]}' for l in read_json("labels.json")["labels"]]
 
 
-def probability_band(score: float) -> str:
-    if score >= 0.90:
-        return "Very strong"
-    elif score >= 0.80:
-        return "Strong"
-    elif score >= 0.60:
-        return "Moderate"
-    else:
-        return "Weak"
+# How many patterns the app shows, strongest first.
+TOP_K = 3
+_EPS = 1e-6
 
 
-def analyze_behavior(text: str, classifier: Classifier) -> list[dict]:
+def _logit(p: float) -> float:
+    p = min(max(p, _EPS), 1 - _EPS)
+    return math.log(p / (1 - p))
+
+
+def load_baselines(model_name: str) -> dict | None:
+    """This model's label baselines from shared/label_baselines.json, or None if
+    it has none (then labels are ranked by raw score, without correction)."""
+    return read_json("label_baselines.json")["models"].get(model_name)
+
+
+def corrected_scores(labels: list[str], scores: list[float], baselines: dict | None) -> dict[str, float]:
+    """Each label's score minus its usual score on neutral sentences, so labels
+    rank by how unusually high they score for this text. Mirrors
+    eval/emoeval/debias.py and frontend/engine.js."""
+    if baselines is None:
+        return dict(zip(labels, scores))
+    f = _logit if baselines["space"] == "logit" else (lambda p: p)
+    base = baselines["baselines"]
+    return {label: f(score) - base[_plain_name(label)] for label, score in zip(labels, scores)}
+
+
+def _plain_name(label: str) -> str:
+    """'😨 Fear response: feeling…' -> 'Fear response'"""
+    return re.sub(r"^[^A-Za-z]+", "", label.split(":", 1)[0]).strip()
+
+
+def analyze_behavior(text: str, classifier: Classifier, baselines: dict | None = None,
+                     top_k: int = TOP_K) -> list[dict]:
+    """The top_k patterns for this text, strongest first. Scores aren't returned:
+    raw zero-shot scores overstate confidence, and corrected scores aren't
+    percentages, so the app shows a ranking instead."""
     result = classifier(text, LABELS, multi_label=True)
-    max_score = max(result["scores"])
-
-    filtered = [
-        (label, score)
-        for label, score in zip(result["labels"], result["scores"])
-        if score >= max_score * 0.7
-    ]
-
-    structured_results = []
-    for label, score in filtered:
-        if ":" in label:
-            name, description = label.split(":", 1)
-        else:
-            name, description = label, ""
-
-        structured_results.append({
-            "name": name.strip(),
-            "description": description.strip(),
-            "score": round(score, 4),
-            "band": probability_band(score),
-        })
-
-    structured_results.sort(key=lambda x: x["score"], reverse=True)
-    return structured_results
+    adjusted = corrected_scores(result["labels"], result["scores"], baselines)
+    ranked = sorted(adjusted, key=lambda label: (-adjusted[label], label))[:top_k]
+    patterns = []
+    for rank, label in enumerate(ranked, start=1):
+        name, _, description = label.partition(":")
+        patterns.append({"name": name.strip(), "description": description.strip(), "rank": rank})
+    return patterns
