@@ -138,13 +138,16 @@ def confusion(rows: list[Row], scores: dict[str, Scores]) -> Counter:
     return Counter((r.primary, ranked(scores[r.id])[0]) for r in rows if not r.is_none)
 
 
-def evaluate_split(rows: list[Row], scores: dict[str, Scores], slugs: Iterable[str], threshold: float) -> dict:
+def evaluate_split(rows: list[Row], scores: dict[str, Scores], slugs: Iterable[str], threshold: float,
+                   probabilistic: bool = True) -> dict:
+    """``probabilistic=False`` for bias-corrected scores, which can be negative:
+    the app's relative rule and calibration error don't apply to them."""
     slugs = list(slugs)
     return {
         "n_rows": len(rows),
         **ranking_metrics(rows, scores),
-        "ece": expected_calibration_error(rows, scores),
-        "app_rule": set_metrics(rows, scores, APP_RULE, slugs),
+        "ece": expected_calibration_error(rows, scores) if probabilistic else None,
+        "app_rule": set_metrics(rows, scores, APP_RULE, slugs) if probabilistic else None,
         "tuned_threshold": threshold,
         "threshold_rule": set_metrics(rows, scores, ("threshold", threshold), slugs),
     }

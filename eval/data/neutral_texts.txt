@@ -1,0 +1,27 @@
+# Everyday, emotionally neutral behavior descriptions, used only to measure each
+# label's "usual" score for the --debias neutral modes (contextual calibration).
+# They are not evaluation rows and have no labels. One per line; '#' lines are comments.
+I bought groceries on the way home from work.
+I watered the plants on my balcony this morning.
+I took the bus to the library and returned two books.
+I made pasta for dinner and washed the dishes afterwards.
+I charged my phone before going to bed.
+I went for a short walk around the block after lunch.
+I booked a dentist appointment for next Tuesday.
+I folded the laundry while listening to a podcast.
+I answered a few emails and then joined a team meeting.
+I picked up a package from the front desk of my building.
+I tried a new coffee shop near my office today.
+I updated the apps on my laptop over the weekend.
+I cleaned the kitchen counter after making breakfast.
+I called my cousin to ask what time the movie starts.
+I read a chapter of a novel before falling asleep.
+I filled up the car with gas on Saturday.
+I wrote a shopping list for the week.
+I rearranged the books on my shelf by height.
+I stretched for ten minutes after waking up.
+I paid the electricity bill online.
+I took some photos of the sunset from the park.
+I printed my boarding pass the night before the trip.
+I baked banana bread with the bananas that were getting ripe.
+I swapped my winter coat for a lighter jacket.

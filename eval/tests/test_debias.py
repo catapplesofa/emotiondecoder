@@ -1,0 +1,68 @@
+import json
+import math
+
+import pytest
+
+import run_eval
+from emoeval import debias
+from emoeval.metrics import ranked
+
+
+def test_correction_changes_the_ranking_worked_example():
+    # "sad" scores high for every text; "pleasing" is usually low.
+    reference = [{"sad": 0.8, "pleasing": 0.2}, {"sad": 0.8, "pleasing": 0.2}]
+    base = debias.baselines(reference, "prob")
+    assert base == pytest.approx({"sad": 0.8, "pleasing": 0.2})
+    text = {"sad": 0.85, "pleasing": 0.60}
+    assert ranked(text) == ["sad", "pleasing"]                        # raw: sadness first
+    adjusted = debias.apply(text, base, "prob")
+    assert adjusted == pytest.approx({"sad": 0.05, "pleasing": 0.40})
+    assert ranked(adjusted) == ["pleasing", "sad"]                    # corrected: people-pleasing first
+
+
+def test_logit_space():
+    base = debias.baselines([{"a": 0.5}], "logit")
+    assert base["a"] == pytest.approx(0.0)
+    assert debias.apply({"a": 0.9}, base, "logit")["a"] == pytest.approx(math.log(9))
+    # Scores of exactly 0 or 1 are clipped instead of producing infinities.
+    assert math.isfinite(debias.apply({"a": 1.0}, base, "logit")["a"])
+
+
+def test_parse_mode_and_errors():
+    assert debias.parse_mode("dev-mean") == ("dev", "prob")
+    assert debias.parse_mode("neutral-logit") == ("neutral", "logit")
+    with pytest.raises(ValueError):
+        debias.parse_mode("other")
+    with pytest.raises(ValueError):
+        debias.baselines([], "prob")
+
+
+def test_neutral_texts_load():
+    texts = debias.load_neutral_texts()
+    assert len(texts) >= 20 and not any(t.startswith("#") for t in texts)
+
+
+@pytest.mark.parametrize("mode", debias.MODES)
+def test_debias_end_to_end(tmp_path, monkeypatch, mode):
+    monkeypatch.setattr(run_eval, "EVAL_DIR", tmp_path)
+    run_eval.main(["random"])
+    [run_dir] = [p for p in (tmp_path / "results").iterdir() if p.is_dir()]
+    assert (run_dir / "neutral_predictions.jsonl").exists()
+
+    run_eval.main(["--from-predictions", str(run_dir / "predictions.jsonl"), "--debias", mode])
+    out = run_dir.with_name(f"{run_dir.name}__debias-{mode}")
+    metrics = json.loads((out / "metrics.json").read_text())
+    assert metrics["debias"] == mode and metrics["classifier"].endswith(f"+debias({mode})")
+    # Corrected scores aren't probabilities: no app rule, no calibration error.
+    assert metrics["test"]["app_rule"] is None and metrics["test"]["ece"] is None
+    assert metrics["test"]["top1_accuracy"] is not None
+    assert len(json.loads((out / "label_baselines.json").read_text())) == 20
+
+
+def test_neutral_mode_needs_neutral_scores(tmp_path, monkeypatch):
+    monkeypatch.setattr(run_eval, "EVAL_DIR", tmp_path)
+    run_eval.main(["random"])
+    [run_dir] = [p for p in (tmp_path / "results").iterdir() if p.is_dir()]
+    (run_dir / "neutral_predictions.jsonl").unlink()   # like runs made before this version
+    with pytest.raises(SystemExit, match="neutral_predictions"):
+        run_eval.main(["--from-predictions", str(run_dir / "predictions.jsonl"), "--debias", "neutral"])
