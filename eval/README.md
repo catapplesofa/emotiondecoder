@@ -109,6 +109,23 @@ The second Colab run reproduced every raw result of the first exactly, to four d
 - **The dev-text correction is clearly better than the neutral one in only one case,** BART top-1 (+8.6 [+1.4, +15.8]). Part of its edge may come from the dev and test texts sharing one writing style, since both come from the same draft. Real users won't share it, which is one reason the app uses the neutral version.
 - **Used in the app:** `neutral-logit` for both app models. BART's baselines come from this Colab run, at full precision as the server runs it. The in-browser model's baselines were measured in the browser with `frontend/tools/label-baselines.html`, because the site runs an 8-bit version. The two agree closely (rank correlation 0.97; mean difference 0.2 log-odds; largest difference *Loneliness*, 1.1).
 
+### Partial correction (tried, not adopted)
+
+The error analysis found that the full correction over-penalizes each model's former favorites. A partial correction subtracts only part of the usual score: `adjusted = f(score) − α × baseline`, with α from 0 (none) to 1 (full). α was chosen on dev from 0, 0.1, …, 1 (best top-3, then top-1, ties to the larger α), and test was then checked once:
+
+| Model | α chosen on dev | Dev top-3 across α | Test top-3: full (α = 1) → tuned |
+|---|---|---|---|
+| BART (neutral-logit) | 1 | rises steadily, 48% (α = 0) → 77% (α = 1) | 71.2% → 71.2% |
+| in-browser (neutral-logit) | 0.9 | flat, 43–47% | 46.8% → 48.9% |
+| DeBERTa-large (neutral) | 0.9 | plateau at 83% for α ≥ 0.7 | 69.1% → 69.8% |
+
+The test differences (at most +2.1 points) are within noise, so the app keeps the full correction. A single α can only trade the over-corrected labels against everything else. For the in-browser model, lowering α from 1 to 0.3 brings *Anger defense* back from 0% to 30% top-3, but overall top-3 (dev + test) falls from 46.7% to 41.7%. Fixing the over-correction needs a per-label remedy: a label redesign, better reference sentences, or per-label adjustments, which 60 dev rows are too few to tune reliably.
+
+```bash
+python eval/run_eval.py --from-predictions results/<run>/predictions.jsonl --debias neutral-logit --tune-alpha
+python eval/run_eval.py --from-predictions results/<run>/predictions.jsonl --debias neutral-logit --alpha 0.5
+```
+
 Caveats: 7 test rows per label (one row moves a per-label number by 14 points); 9 `none` rows in total; dev has only 60 labeled rows, so choosing settings on it is noisy; the set began as a Claude draft (see `LABELING_GUIDE.md`); timings are GPU timings.
 
 ## Error analysis

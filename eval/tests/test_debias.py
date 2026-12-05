@@ -78,3 +78,41 @@ def test_error_analysis_runs_on_saved_predictions(tmp_path, monkeypatch, capsys)
     out = capsys.readouterr().out
     assert "Gold label in the top 3, per label" in out and "Most common confusions" in out
     assert (tmp_path / "results" / "dev_misses.csv").exists()
+
+
+def test_partial_correction_worked_example():
+    # Matches the README example: usual scores Anger -1.6, Rumination -6.7 (log-odds).
+    base = {"anger": -1.6, "rumination": -6.7}
+    raw_logits = {"anger": -0.5, "rumination": -3.0}
+    to_p = lambda x: 1 / (1 + math.exp(-x))   # noqa: E731
+    scores = {k: to_p(v) for k, v in raw_logits.items()}
+    full = debias.apply(scores, base, "logit", alpha=1.0)
+    partial = debias.apply(scores, base, "logit", alpha=0.3)
+    none = debias.apply(scores, base, "logit", alpha=0.0)
+    assert ranked(full) == ["rumination", "anger"]
+    assert ranked(partial) == ["anger", "rumination"]
+    assert none == pytest.approx(raw_logits)
+    assert partial["anger"] == pytest.approx(-0.5 + 0.3 * 1.6)
+
+
+def test_alpha_must_be_between_0_and_1():
+    with pytest.raises(ValueError):
+        debias.apply({"a": 0.5}, {"a": 0.0}, "prob", alpha=1.5)
+
+
+def test_tune_alpha_end_to_end(tmp_path, monkeypatch):
+    monkeypatch.setattr(run_eval, "EVAL_DIR", tmp_path)
+    run_eval.main(["random"])
+    [run_dir] = [p for p in (tmp_path / "results").iterdir() if p.is_dir()]
+    run_eval.main(["--from-predictions", str(run_dir / "predictions.jsonl"), "--debias", "neutral-logit", "--tune-alpha"])
+    [out] = [p for p in (tmp_path / "results").iterdir() if p.name.endswith("-tuned")]
+    metrics = json.loads((out / "metrics.json").read_text())
+    grid = json.loads((out / "alpha_tuning.json").read_text())
+    assert [g["alpha"] for g in grid] == list(debias.ALPHA_GRID)
+    best = max(grid, key=lambda g: (round(g["dev_top3"], 9), round(g["dev_top1"], 9), g["alpha"]))
+    assert metrics["alpha"] == best["alpha"] and metrics["alpha_tuned_on_dev"] is True
+
+
+def test_alpha_flags_need_debias():
+    with pytest.raises(SystemExit):
+        run_eval.main(["random", "--tune-alpha"])
