@@ -29,6 +29,10 @@ python eval/run_eval.py embedding:sentence-transformers/all-MiniLM-L6-v2
 | `overlap` | Words shared with each label's name and description. No machine learning; built only from the label definitions. |
 | `zeroshot:<model>` | NLI zero-shot classification, each label scored independently, as in the app. Options: `--label-format app` (emoji + name + description, the default), `name_desc` or `name`, and `--template`. |
 | `embedding:<model>` | Cosine similarity between sentence embeddings of the text and each label (`name_desc` by default). |
+| `llm:hf:<model>` | An open chat model (e.g. `Qwen/Qwen3-4B-Instruct-2507`) reads the description and all 20 definitions, then names the top 3. Runs locally with transformers. |
+| `llm:claude:<model>` | The same with Claude through the Anthropic API (default `claude-opus-5-5`); needs `ANTHROPIC_API_KEY`. Structured JSON output, a cached system prompt, and server-side refusal fallback (`fallbacks="default"`, counted in the run's stats). `--llm-effort` sets the effort level (default `medium`). |
+
+For both `llm:` classifiers, `--llm-definitions short` (default) gives the same one-line descriptions as the zero-shot models, and `guide` gives the labeling guide's "use when" and "not to be confused with" rules. A ranking becomes scores 3, 2, 1 for the first three labels and 0 for the rest, so top-1 and top-3 compare directly. ECE, the 70% rule and `--debias` don't apply. Each run's `metrics.json` records `llm_stats`: replies parsed fully or partly, failures, refusals, fallbacks, and tokens used. The evaluation set began as a Claude draft, so compare Claude with a non-Claude model before reading much into its score.
 
 ## How results are computed
 

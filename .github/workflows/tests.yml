@@ -40,6 +40,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # The harness tests use only the no-ML baselines, so pytest is all they need.
-      - run: pip install pytest==9.2.0
+      # The harness tests use only the no-ML baselines and faked LLM clients;
+      # the Anthropic SDK is needed for its error classes.
+      - run: pip install pytest==9.2.0 anthropic==2.11.0
       - run: python -m pytest -q tests
