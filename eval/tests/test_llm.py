@@ -122,8 +122,9 @@ def test_claude_fallback_is_counted():
 
 
 def _api_error(cls, status):
-    import httpx
-    response = httpx.Response(status, request=httpx.Request("POST", "https://api.anthropic.com/v1/messages"))
+    import httpx2   # the HTTP library the anthropic SDK itself depends on
+
+    response = httpx2.Response(status, request=httpx2.Request("POST", "https://api.anthropic.com/v1/messages"))
     return cls("error", response=response, body=None)
 
 
