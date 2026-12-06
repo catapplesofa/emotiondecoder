@@ -25,6 +25,7 @@ A "miss" below means the gold primary label is not in the model's top 3, which i
 3. **The correction over-penalizes each model's former favorites.** The same correction that fixed most labels pushed down the labels each model used to over-predict. The in-browser model's *Anger defense* fell from 70% to 0% top-3, which explains most of its clear errors.
 4. **Models label the visible reaction rather than the hidden driver.** For *"I ghosted the recruiter right after they told me I was their top candidate,"* all three models answer *Withdrawal* or *Shame*. The gold label, *Self-sabotage*, requires inferring a motive from the timing.
 5. **The correction fixed *Catastrophizing* for the large models** (BART from 10% to 80% top-3, DeBERTa-large from 20% to 70%), but not for the in-browser model (10% before and after).
+6. **An LLM given the labeling guide recovers about half of the hardest rows,** but not the reaction-vs-driver cases. See [LLM-prompting baseline](#llm-prompting-baseline).
 
 ## Miss categories (dev split)
 
@@ -82,7 +83,7 @@ Several gold labels describe *why* someone acted (self-sabotage, mind reading, b
 - *"I skipped the party because I figured nobody really wanted me there."* Gold is *Mind reading*; *Withdrawal* and *Loneliness* come first. The text even states the assumption ("I figured nobody…").
 - *"I missed one gym session and quit the whole program."* Gold is *Black-and-white thinking*. The in-browser model answers *Avoidance*, *Withdrawal* and *Overwhelm*; DeBERTa-large gets it right.
 
-Each sentence is compared with each label on its own, so nothing encourages the model to infer a motive from timing or contrast. That's a likely place for an LLM, which can reason about the whole situation, to do better (Level 3 roadmap).
+Each sentence is compared with each label on its own, so nothing encourages the model to infer a motive from timing or contrast. That looked like a likely place for an LLM, which reads the whole situation, to do better. In the LLM run it didn't (see below): Qwen3-4B also misses all three examples above.
 
 ## Per-label results after correction (dev + test, all labeled rows)
 
@@ -113,12 +114,48 @@ With 10 rows per label, each row moves a number by 10 points, so read this table
 
 Rows that **no** model gets in its top 3: 21 of 199. By gold label: Cognitive distortion 7, then Perfectionism, Uncertainty anxiety, Overwhelm and Mind reading 2 each, and six others 1 each.
 
+## LLM-prompting baseline
+
+`Qwen/Qwen3-4B-Instruct-2507` was prompted with all 20 labels and asked for the 3 most likely (see `eval/README.md` for the setup and overall results). With the labeling guide's definitions, chosen on dev, it reaches 54.0% top-1 and 75.5% top-3 on test. Top-3 per label, dev + test:
+
+| Label | Qwen, guide | Qwen, short | BART | DeBERTa-large |
+|---|---|---|---|---|
+| Rumination | 100% | 100% | 100% | 100% |
+| Fear response | 100% | 100% | 80% | 100% |
+| Uncertainty anxiety | 100% | 100% | 70% | 60% |
+| Avoidance coping | 100% | 100% | 50% | 60% |
+| Perfectionism | 100% | 100% | 70% | 80% |
+| Jealousy or comparison distress | 100% | 80% | 80% | 90% |
+| Shame reaction | 90% | 80% | 90% | 80% |
+| Sadness or loss response | 90% | 90% | 90% | 90% |
+| Overwhelm | 90% | 90% | 80% | 70% |
+| Loneliness or attachment distress | 89% | 78% | 67% | 67% |
+| Control-seeking | 80% | 60% | 90% | 50% |
+| Catastrophizing | 80% | 50% | 80% | 70% |
+| Anger defense | 70% | 30% | 80% | 50% |
+| People-pleasing | 70% | 70% | 60% | 90% |
+| Emotional suppression | 70% | 90% | 80% | 70% |
+| Withdrawal | 70% | 30% | 90% | 90% |
+| Mind reading | 70% | 30% | 70% | 60% |
+| Self-sabotage | 50% | 40% | 90% | 80% |
+| Cognitive distortion | 30% | 60% | 10% | 10% |
+| Black-and-white thinking | 10% | 10% | 30% | 100% |
+
+BART and DeBERTa-large are shown with the corrections used above. As before, each row moves a number by 10 points.
+
+What changes with an LLM:
+- **It recovers 11 of the 21 rows that no zero-shot model gets.** The labels the zero-shot models were weakest on, *Avoidance coping* and *Uncertainty anxiety*, reach 100%.
+- **The guide's definitions do most of the work.** The same model with the one-line descriptions is 10 points lower on test top-3. The biggest gains are *Withdrawal*, *Mind reading* and *Anger defense* (+40 points each) and *Catastrophizing* (+30). The short definitions do better only on *Cognitive distortion* (60% vs 30%) and *Emotional suppression*. This supports rewriting the descriptions the zero-shot models get (Recommendation 1).
+- ***Cognitive distortion* improves but stays weak** (10% → 30%). On the three dev rows above, it's second or third twice and absent once; *Shame reaction* is still first for two of them.
+- **Reaction instead of driver persists** (Finding 3). For the recruiter, party and gym examples, it answers *Fear response*, *Avoidance coping* or *Shame reaction*, never the gold label. *Self-sabotage* (50%) and *Black-and-white thinking* (10%) are its weakest labels, while DeBERTa-large gets *Black-and-white thinking* every time.
+- **It has favorites too.** *Fear response* is its first guess 36 times and *Shame reaction* 27 times, each for 10 rows where it's the gold primary. These come from the model itself, not from a correction.
+
 ## Recommendations
 
 1. **Redesign the label set.** Replace *Cognitive distortion* with the specific distortions it stands for (personalization, emotional reasoning, discounting the positive), each with a concrete description. Rewrite descriptions in terms of behavior and motive, for example *"assuming others think badly of you, then acting on that assumption"* instead of *"assuming others have negative thoughts or intentions without evidence"*. Measure the redesign on dev first, then check test once.
 2. ~~**Try a partial correction.**~~ **Tried; it doesn't help** (see `eval/README.md`). α tuned on dev gave at most +2.1 points on test, within noise. Lowering α brings the over-corrected labels back, but costs more on the others. The over-correction needs a per-label remedy instead, such as the label redesign or better reference sentences.
 3. **Report a lenient metric alongside top-3,** such as "any gold label in the top 3". Many misses include a secondary gold label, and the app shows three patterns, so this better reflects what users see.
-4. **Run the LLM-prompting baseline.** Finding 3 (inferring motives from timing and contrast) is the clearest case where a model that reads the whole situation should do better. Include a non-Claude model, since the evaluation set began as a Claude draft.
+4. ~~**Run the LLM-prompting baseline.**~~ **Done with Qwen3-4B** (see above). It's clearly better at the first guess and recovers half of the hardest rows, but it doesn't solve Finding 3. A Claude run is still to do; compare it with Qwen, since the evaluation set began as a Claude draft.
 5. **Grow and diversify the data.** With 10 rows per label, per-label results move 10 points per row. Adding human-written rows would also test whether these findings hold beyond the draft's writing style.
 
 ## Reproduce

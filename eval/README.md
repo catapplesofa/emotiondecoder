@@ -130,6 +130,36 @@ python eval/run_eval.py --from-predictions results/<run>/predictions.jsonl --deb
 python eval/run_eval.py --from-predictions results/<run>/predictions.jsonl --debias neutral-logit --alpha 0.5
 ```
 
+### LLM-prompting baseline (Colab, 2026-12-05)
+
+`Qwen/Qwen3-4B-Instruct-2507` on a T4 GPU, greedy decoding, with each set of definitions. It's a non-Claude model, so its score isn't flattered by the set's Claude-drafted origin. The guide definitions were **chosen on dev** (top-3 83.3% vs 78.3% for the short ones), then test was checked once. All 208 replies parsed with the guide definitions; with the short ones, 2 replies named fewer than three valid labels.
+
+| Model | Dev top-1 / top-3 | Test top-1 | Test top-3 | Test: any gold label in top 3 |
+|---|---|---|---|---|
+| **Qwen3-4B, guide definitions** | 56.7% / 83.3% | **54.0%** | **75.5%** | 85.6% |
+| Qwen3-4B, short definitions | 55.0% / 78.3% | 46.0% | 65.5% | 77.7% |
+| BART, neutral-logit (the app's server model) | 46.7% / 76.7% | 40.3% | 71.2% | 83.5% |
+| BART, dev-mean-logit | 46.7% / 81.7% | 48.9% | 74.8% | 87.8% |
+| DeBERTa-v3-large, neutral | 43.3% / 83.3% | 41.0% | 69.1% | 75.5% |
+| DeBERTa-v3-xsmall (in-browser), neutral-logit | 31.7% / 46.7% | 22.3% | 46.8% | 62.6% |
+
+Paired bootstrap on test, Qwen with guide definitions minus each other configuration (95% intervals, 10,000 resamples):
+
+| Compared with | Top-1 | Top-3 |
+|---|---|---|
+| Qwen3-4B, short definitions | **+7.9** [+0.7, +15.1] | **+10.1** [+3.6, +16.5] |
+| BART, neutral-logit | **+13.7** [+2.9, +24.5] | +4.3 [−4.3, +12.9] |
+| BART, dev-mean-logit | +5.0 [−5.8, +15.8] | +0.7 [−8.6, +9.4] |
+| DeBERTa-v3-large, neutral | **+12.9** [+2.2, +23.7] | +6.5 [−2.9, +15.8] |
+| DeBERTa-v3-xsmall (in-browser), neutral-logit | **+31.7** [+20.9, +41.7] | **+28.8** [+18.7, +38.1] |
+
+- **The LLM is clearly better at the first guess** than the corrected zero-shot models the app could use (neutral correction). On top-3, which is what the app shows, its lead over the corrected large zero-shot models could be chance.
+- **The definitions matter more than the model.** The same 4B model gains 10 top-3 points from the labeling guide's "use when / not to be confused with" rules. One caveat: the human labelers worked from the same guide, while the zero-shot models only ever see the one-line descriptions.
+- **No label-bias correction needed**, but the LLM has favorites of its own: *Fear response* is its first guess 36 times across dev and test, for 10 rows where it's the gold primary.
+- **Not used in the app.** It takes about 2.2 s per item on a GPU and doesn't run in the browser. It shows how far prompting can go with better definitions; a Claude run (`llm:claude:`) is still to do.
+
+Per-label results, and how it does on the rows the zero-shot models miss, are in [`ERROR_ANALYSIS.md`](ERROR_ANALYSIS.md#llm-prompting-baseline).
+
 Caveats: 7 test rows per label (one row moves a per-label number by 14 points); 9 `none` rows in total; dev has only 60 labeled rows, so choosing settings on it is noisy; the set began as a Claude draft (see `LABELING_GUIDE.md`); timings are GPU timings.
 
 ## Error analysis
