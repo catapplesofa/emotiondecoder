@@ -2,6 +2,8 @@
 
 How well do different approaches find the emotional patterns behind a behavior description? This folder holds the labeled data and the experiment harness.
 
+**Start with the [Level 3 report](REPORT.md)** for the summary of results, limitations and future work.
+
 ## Data
 
 - `data/labels.csv`: the 20 labels, with a short slug for each and the exact label string sent to the model (built from `shared/labels.json`)
