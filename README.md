@@ -37,7 +37,7 @@ Both use the same labels, suggestions and crisis phrases from `shared/`, and the
 
 Running a smaller model in the visitor's browser costs nothing and is always available. The trade-off is accuracy. The backend, Dockerfile and deploy workflow are all ready, so hosting BART is a future step that only needs paid or sponsored hardware (see [Deployment](#deployment)).
 
-**Accuracy:** the small browser model is clearly less accurate than BART. With both corrected, BART's top-3 accuracy on the test set is 71% versus 47% for the browser model. Measuring this properly was part of Level 3; see `eval/README.md`.
+**Accuracy:** the small browser model is clearly less accurate than BART. With both corrected, BART's top-3 accuracy on the test set is 71% versus 47% for the browser model. Measuring this properly was part of Level 3; see the [Level 3 report](eval/REPORT.md).
 
 ### Closing the loop: suggestions
 
@@ -220,23 +220,19 @@ The backend can also run as a [Hugging Face Space](https://huggingface.co/docs/h
 - [ ] Future: host the BART backend (paid or sponsored hardware) so the public site can offer the more accurate model, e.g. as a "full model" option, or by default if the browser model can't load
 - [ ] Store feedback somewhere persistent (e.g. a Hugging Face dataset), and add a model-based crisis check alongside the keyword list
 
-**Level 3: Technical deep dive**
-- [ ] Compare the in-browser model (DeBERTa-v3-xsmall) with BART on the labeled test set: accuracy versus size and speed
-- [ ] Redesign the label set into three separate groups
-- [ ] Build a hand-labeled evaluation set plus a mapped proxy dataset (EmpatheticDialogues)
+**Level 3: Technical deep dive** ([report](eval/REPORT.md))
 - [x] Hand-labeled evaluation set (208 rows, dev/test split) and labeling guide
-- [x] Experiment harness: random and word-overlap floors, zero-shot models (BART, DeBERTa-v3 xsmall/base/large), embedding similarity; dev-tuned thresholds; Colab notebook
-- [x] Run the experiments in Colab and record the results (see `eval/README.md`)
-- [x] Label-bias correction (`--debias`): on test, BART improves from 32% to 49% top-1 and from 45% to 75% top-3
-- [x] Neutral-sentence correction re-run in Colab: it clearly improves top-3 for every model and needs no evaluation data
-- [x] Correction added to the app: label baselines per model (BART measured in PyTorch, the in-browser model measured in the browser at 8-bit), top-3 ranked display without percentages
+- [x] Experiment harness: random and word-overlap floors, zero-shot models (BART, DeBERTa-v3 xsmall/base/large), embedding similarity, LLM prompting; dev-tuned settings; Colab notebook
+- [x] Measure top-1/top-3 accuracy, macro-F1, calibration and latency, with paired bootstrap intervals
+- [x] Compare the in-browser model (DeBERTa-v3-xsmall) with BART: 47% vs 71% top-3 on test, both corrected
+- [x] Label-bias correction: BART's top-3 rises from 45% to 71% on test, with no labeled data needed; used in the app with a ranked top 3 and no percentages
 - [x] Error analysis (`eval/ERROR_ANALYSIS.md`): *Cognitive distortion* needs redesigning, the correction over-penalizes each model's former favorites, and models label the visible reaction rather than the underlying driver
 - [x] Partial correction (α × baseline, tuned on dev): tried, no gain beyond noise, so the app keeps the full correction
-- [ ] Label redesign, as recommended by the error analysis
-- [x] LLM-prompting baseline in the harness: an open model (Qwen3-4B, free on Colab) and Claude (optional, paid), with short or labeling-guide definitions
-- [ ] Run the LLM baselines in Colab and record the results
-- [ ] Measure macro-F1, top-3 accuracy, calibration and latency; run error analysis
-- [ ] Write up results and limitations
+- [x] LLM-prompting baseline: Qwen3-4B with the labeling guide reaches 54% top-1 and 76% top-3 on test; the guide's definitions add 10 top-3 points
+- [x] Write up results, limitations and future work (`eval/REPORT.md`)
+- [ ] Future: label redesign, as recommended by the error analysis
+- [ ] Future: blind second labeling of 50 rows to measure agreement, and more human-written rows
+- [ ] Future: Claude run of the LLM baseline (optional, paid)
 
 ## Disclaimer
 
